@@ -1,0 +1,104 @@
+﻿{
+  "poll_interval_seconds": 120,
+  "theme": "nerv",
+  "fx_enabled": true,
+  "magi_scale": 0.92,
+  "hex_background": false,
+  "hex_opacity": 0.55,
+  "hex_density": 0.45,
+  "hazard_stripes": true,
+  "taskbar_offset_px": -1,
+  "vertical_kanji": true,
+  "vertical_kanji_opacity": 0.55,
+  "popups": {
+    "enabled": true,
+    "interval_seconds": 22,
+    "duration_seconds": 8,
+    "scale": 0.9,
+    "show_timer": true,
+    "show_now_playing": true,
+    "show_telemetry": true,
+    "show_captions": true,
+    "show_phase_scope": true,
+    "show_at_field": true,
+    "show_offset_strips": true,
+    "show_tactical_table": true
+  },
+  "auto_detect_local_cli": true,
+  "providers": {
+    "codex": {
+      "enabled": true,
+      "display_name": "GPT-5.4",
+      "node_id": "GPT-5.4",
+      "subtitle": "OPENAI // CODEX",
+      "source": "codex_cli",
+      "mode": "auto",
+      "primary": {
+        "label": "5H CODEX",
+        "short_label": "5H",
+        "remaining_pct": 100,
+        "window_minutes": 300,
+        "reset_at": null,
+        "auto_reset": true
+      },
+      "secondary": {
+        "label": "WEEKLY LIMIT",
+        "short_label": "WK",
+        "remaining_pct": 100,
+        "window_minutes": 10080,
+        "reset_at": null,
+        "auto_reset": true
+      }
+    },
+    "claude": {
+      "enabled": true,
+      "display_name": "Claude Opus 5.5",
+      "node_id": "Claude Opus 5.5",
+      "subtitle": "ANTIGRAVITY // 3P MODELS",
+      "source": "antigravity_3p",
+      "mode": "auto",
+      "primary": {
+        "label": "5H SESSION",
+        "short_label": "5H",
+        "remaining_pct": 100,
+        "window_minutes": 300,
+        "reset_at": null,
+        "auto_reset": true,
+        "budget_tokens_5h": 5000000
+      },
+      "secondary": {
+        "label": "WEEKLY QUOTA",
+        "short_label": "WK",
+        "remaining_pct": 100,
+        "window_minutes": 10080,
+        "reset_at": null,
+        "auto_reset": true,
+        "budget_tokens_7d": 35000000
+      }
+    },
+    "gemini": {
+      "enabled": true,
+      "display_name": "Gemini 4 Neon",
+      "node_id": "Gemini 4 Neon",
+      "subtitle": "GOOGLE // ANTIGRAVITY",
+      "source": "antigravity_gemini",
+      "mode": "auto",
+      "primary": {
+        "label": "5H LIMIT",
+        "short_label": "5H",
+        "remaining_pct": 100,
+        "window_minutes": 300,
+        "reset_at": null,
+        "auto_reset": true
+      },
+      "secondary": {
+        "label": "WEEKLY LIMIT",
+        "short_label": "WK",
+        "remaining_pct": 100,
+        "window_minutes": 10080,
+        "reset_at": null,
+        "auto_reset": true
+      }
+    }
+  }
+}

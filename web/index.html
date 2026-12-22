@@ -1,0 +1,1408 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MAGI // NEURAL QUOTA</title>
+<style>
+  :root {
+    --bg: #070203;
+    --frame-red: #c44432;
+    --frame-red-dim: rgba(196, 68, 50, 0.5);
+    --kanji-red: #d94e34;
+    --teal: #3ea37a;
+    --teal-bright: #52d19c;
+    --cyan: #089cf0;
+    --amber: #f08724;
+    --amber-bright: #ffa834;
+    --red: #d92626;
+    --dark-ink: #070c12;
+    --light-ink: #f2dfd4;
+    --font-jp: "Yu Mincho", "Hiragino Mincho ProN", "MS PMincho", "Yu Gothic", serif;
+    --font-ui: "Segoe UI", "Bahnschrift", "Helvetica Neue", Arial, sans-serif;
+    --font-mono: "Cascadia Mono", "Consolas", "Courier New", monospace;
+    --stripe-h: 15px;
+    --taskbar-h: 40px;
+    --magi-scale: 0.92;
+    --popup-scale: 0.82;
+  }
+
+  body[data-theme="modern"] {
+    --bg: #08080a;
+    --frame-red: #b58d4b;
+    --frame-red-dim: rgba(181, 141, 75, 0.42);
+    --kanji-red: #d5b465;
+    --teal: #4c8c74;
+    --teal-bright: #67c49e;
+    --cyan: #2f97dc;
+    --amber: #d5b465;
+    --amber-bright: #e7c97e;
+    --red: #cc3329;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--light-ink);
+    font-family: var(--font-ui);
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  #eva-bg {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+  }
+
+  #fx-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    pointer-events: none;
+    background:
+      repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.14) 0px, rgba(0, 0, 0, 0.14) 1px, transparent 1px, transparent 3px),
+      radial-gradient(ellipse at 50% 50%, transparent 58%, rgba(0, 0, 0, 0.52) 100%);
+    opacity: 0.68;
+    transition: opacity 0.35s ease;
+  }
+  body.no-fx #fx-layer { opacity: 0; }
+
+  /* Full-screen widescreen MAGI console container */
+  #viewport {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    height: 100%;
+    padding: calc(var(--stripe-h) + 1.8vh) 3.9vw calc(var(--taskbar-h) + var(--stripe-h) + 1.8vh) 3.9vw;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Scalable MAGI console frame */
+  #magi-frame {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border: 2px solid var(--frame-red);
+    outline: 1.5px solid var(--frame-red-dim);
+    outline-offset: 6px;
+    background: rgba(7, 2, 3, 0.54);
+    padding: 2.4vh 2.6vw 2.4vh;
+    transform: scale(var(--magi-scale));
+    transform-origin: center center;
+    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  #magi-stage {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* ================= TOP TEAL BARS + 提訴 / 決議 ================= */
+  .top-band {
+    position: absolute;
+    top: 0;
+    height: 12%;
+    border-top: 3px solid var(--teal);
+    border-bottom: 3px solid var(--teal);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2;
+  }
+  .top-band.left { left: 0; width: 34.5%; }
+  .top-band.right { right: 0; width: 34.5%; }
+  .band-kanji {
+    font-family: var(--font-jp);
+    font-size: 4.3vw;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: 0.42em;
+    padding-left: 0.42em;
+    color: var(--kanji-red);
+    transform: scaleY(0.84);
+    text-shadow: 0 0 14px rgba(217, 78, 52, 0.38);
+  }
+  body.no-fx .band-kanji { text-shadow: none; }
+
+  /* ================= LEFT METADATA ================= */
+  .meta-block {
+    position: absolute;
+    left: 1.6%;
+    top: 14%;
+    z-index: 3;
+    pointer-events: none;
+  }
+  .meta-code {
+    font-family: var(--font-ui);
+    font-size: 2.15vw;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    color: var(--kanji-red);
+    line-height: 1.1;
+    margin-bottom: 0.9vh;
+  }
+  .meta-lines {
+    font-family: var(--font-mono);
+    font-size: 0.98vw;
+    line-height: 1.48;
+    letter-spacing: 0.1em;
+    color: var(--frame-red);
+    padding-left: 1.3vw;
+  }
+  .meta-lines .dim { opacity: 0.88; }
+
+  /* ================= RIGHT DECISION STAMP ================= */
+  .stamp-wrap {
+    position: absolute;
+    right: 7.2%;
+    top: 18%;
+    z-index: 3;
+  }
+  .decision-box {
+    border: 2.5px solid var(--teal-bright);
+    outline: 1.5px solid var(--teal);
+    outline-offset: 4px;
+    padding: 0.85vh 2vw;
+    font-family: var(--font-jp);
+    font-size: 2.75vw;
+    font-weight: 900;
+    letter-spacing: 0.25em;
+    padding-left: calc(2vw + 0.25em);
+    color: var(--teal-bright);
+    background: rgba(6, 12, 9, 0.76);
+    text-shadow: 0 0 12px rgba(82, 209, 156, 0.38);
+  }
+  .decision-box.st-caution {
+    border-color: var(--amber);
+    outline-color: var(--amber);
+    color: var(--amber);
+    background: rgba(18, 10, 4, 0.78);
+    text-shadow: 0 0 12px rgba(238, 134, 32, 0.38);
+  }
+  .decision-box.st-critical,
+  .decision-box.st-exhausted {
+    border-color: var(--red);
+    outline-color: var(--red);
+    color: var(--red);
+    background: rgba(24, 5, 5, 0.82);
+    text-shadow: 0 0 14px rgba(217, 38, 38, 0.45);
+  }
+  body.no-fx .decision-box { text-shadow: none; }
+
+  /* ================= CONDUITS & MAGI EMBLEM ================= */
+  #conduit-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+    pointer-events: none;
+  }
+  .magi-emblem {
+    position: absolute;
+    left: 50%;
+    top: 71.5%;
+    transform: translate(-50%, -50%);
+    z-index: 4;
+    font-family: var(--font-jp);
+    font-size: 2.4vw;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    color: var(--kanji-red);
+    text-shadow: 0 0 14px rgba(217, 78, 52, 0.42);
+    pointer-events: none;
+  }
+  body.no-fx .magi-emblem { text-shadow: none; }
+
+  /* ================= THE 3 GIANT MAGI CHAMBERS ================= */
+  .magi-block {
+    position: absolute;
+    z-index: 3;
+    background: var(--frame-red);
+    padding: 2.5px;
+  }
+  .magi-block-inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #090304;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .block-bg-solid {
+    position: absolute;
+    inset: 0;
+    background-color: var(--cyan);
+    opacity: 0.24;
+    z-index: 0;
+  }
+  .block-level-fill {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 100%;
+    background-color: var(--cyan);
+    background-image: repeating-linear-gradient(
+      0deg,
+      rgba(0, 0, 0, 0.1) 0px,
+      rgba(0, 0, 0, 0.1) 1px,
+      transparent 1px,
+      transparent 4px
+    );
+    z-index: 1;
+  }
+
+  .magi-block.st-nominal .block-bg-solid,
+  .magi-block.st-nominal .block-level-fill { background-color: var(--cyan); }
+  .magi-block.st-nominal .block-bg-solid { opacity: 0.34; }
+
+  .magi-block.st-caution .block-bg-solid,
+  .magi-block.st-caution .block-level-fill { background-color: var(--amber); }
+  .magi-block.st-caution .block-bg-solid { opacity: 0.34; }
+
+  .magi-block.st-critical .block-bg-solid,
+  .magi-block.st-critical .block-level-fill,
+  .magi-block.st-exhausted .block-bg-solid,
+  .magi-block.st-exhausted .block-level-fill { background-color: var(--red); }
+  .magi-block.st-critical .block-bg-solid,
+  .magi-block.st-exhausted .block-bg-solid { opacity: 0.86; }
+  .magi-block.st-exhausted .block-level-fill { opacity: 0.96; }
+
+  .magi-block.st-standby .block-bg-solid,
+  .magi-block.st-standby .block-level-fill { opacity: 0; }
+
+  #block-top {
+    left: 35.6%;
+    top: 0;
+    width: 28.8%;
+    height: 61.5%;
+    clip-path: polygon(0 0, 100% 0, 100% 72%, 69% 100%, 31% 100%, 0 72%);
+  }
+  #block-top .magi-block-inner {
+    clip-path: polygon(0 0, 100% 0, 100% 72%, 69% 100%, 31% 100%, 0 72%);
+    padding: 2.6vh 2vw 6.6vh;
+  }
+
+  #block-left {
+    left: 1.5%;
+    bottom: 2.2%;
+    width: 41.8%;
+    height: 51.5%;
+    clip-path: polygon(0 0, 62% 0, 100% 44%, 100% 100%, 0 100%);
+  }
+  #block-left .magi-block-inner {
+    clip-path: polygon(0 0, 62% 0, 100% 44%, 100% 100%, 0 100%);
+    padding: 5.5vh 2.5vw 2.5vh 2vw;
+  }
+
+  #block-right {
+    right: 1.5%;
+    bottom: 2.2%;
+    width: 41.8%;
+    height: 51.5%;
+    clip-path: polygon(38% 0, 100% 0, 100% 100%, 0 100%, 0 44%);
+  }
+  #block-right .magi-block-inner {
+    clip-path: polygon(38% 0, 100% 0, 100% 100%, 0 100%, 0 44%);
+    padding: 5.5vh 2vw 2.5vh 2.5vw;
+  }
+
+  .block-content {
+    position: relative;
+    z-index: 3;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1vh;
+    width: fit-content;
+    max-width: 96%;
+    padding: 0.4vh 0.6vw;
+  }
+  .model-title {
+    font-family: var(--font-ui);
+    font-size: 2.65vw;
+    font-weight: 700;
+    color: var(--dark-ink);
+    line-height: 1.05;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.18);
+  }
+  .model-pct {
+    font-family: var(--font-mono);
+    font-size: 2.3vw;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: var(--dark-ink);
+    line-height: 1;
+  }
+  .model-sub {
+    font-family: var(--font-mono);
+    font-size: 0.9vw;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: rgba(7, 12, 18, 0.84);
+    font-variant-numeric: tabular-nums;
+    padding: 0.42vh 0.9vw;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(7, 12, 18, 0.22);
+  }
+  .magi-block.low-level .model-title,
+  .magi-block.low-level .model-pct {
+    color: #e6f6ff;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+  }
+  .magi-block.low-level .model-sub {
+    color: #dff4ff;
+    background: rgba(4, 12, 20, 0.56);
+    border-color: rgba(8, 156, 240, 0.48);
+  }
+  .magi-block.st-standby .model-title,
+  .magi-block.st-standby .model-pct { color: rgba(242, 223, 212, 0.35); text-shadow: none; }
+  .magi-block.st-standby .model-sub { color: rgba(242, 223, 212, 0.4); background: transparent; border-color: rgba(242, 223, 212, 0.15); }
+
+  .frame-foot {
+    position: absolute;
+    left: 2.6vw;
+    right: 2.6vw;
+    bottom: 0.55vh;
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+    font-size: 0.66vw;
+    letter-spacing: 0.14em;
+    color: var(--frame-red-dim);
+    z-index: 4;
+    pointer-events: none;
+  }
+
+  /* ================= COMPACT FLOATING NERV / FF.BIO HUD POPUPS ================= */
+  #popup-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 15;
+    pointer-events: none;
+  }
+
+  @keyframes nervPopIn {
+    0% { opacity: 0; }
+    22% { opacity: 0.88; }
+    38% { opacity: 0.28; }
+    58% { opacity: 1; }
+    72% { opacity: 0.72; }
+    100% { opacity: 1; }
+  }
+  @keyframes nervPopOut {
+    0% { opacity: 1; }
+    35% { opacity: 0.32; }
+    65% { opacity: 0.75; }
+    100% { opacity: 0; }
+  }
+  @keyframes stripeScroll {
+    to { background-position: 0 14px; }
+  }
+  @keyframes radarSpin {
+    to { transform: rotate(360deg); }
+  }
+
+  .nerv-popup {
+    position: absolute;
+    background: rgba(11, 4, 5, 0.94);
+    border: 1.5px solid var(--amber);
+    outline: 1px solid rgba(240, 135, 36, 0.36);
+    outline-offset: 3px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8), 0 0 16px rgba(240, 135, 36, 0.24);
+    color: var(--light-ink);
+    animation: nervPopIn 0.38s ease-out both;
+    width: 310px;
+    transform: scale(var(--popup-scale));
+    transform-origin: top left;
+  }
+  .nerv-popup.leaving {
+    animation: nervPopOut 0.42s ease-in forwards;
+  }
+  .nerv-popup.alert-red {
+    border-color: var(--red);
+    outline-color: rgba(217, 38, 38, 0.42);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.82), 0 0 18px rgba(217, 38, 38, 0.32);
+  }
+  .nerv-popup.alert-teal {
+    border-color: var(--teal-bright);
+    outline-color: rgba(82, 209, 156, 0.35);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8), 0 0 16px rgba(82, 209, 156, 0.22);
+  }
+
+  .pop-tag {
+    position: absolute;
+    left: -1.5px;
+    top: -21px;
+    height: 21px;
+    line-height: 21px;
+    padding: 0 16px 0 9px;
+    background: var(--amber);
+    color: #0b0304;
+    font: 800 10px var(--font-jp);
+    letter-spacing: 0.12em;
+    white-space: nowrap;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  }
+  .nerv-popup.alert-red .pop-tag { background: var(--red); color: #fff; }
+  .nerv-popup.alert-teal .pop-tag { background: var(--teal-bright); color: #06120c; }
+
+  .pop-stripe-r {
+    position: absolute;
+    right: 0; top: 0; bottom: 0;
+    width: 10px;
+    background-image: repeating-linear-gradient(-45deg, var(--amber) 0 4px, transparent 4px 8px);
+    background-size: 14px 14px;
+    animation: stripeScroll 1.1s linear infinite;
+    opacity: 0.85;
+  }
+  .nerv-popup.alert-red .pop-stripe-r {
+    background-image: repeating-linear-gradient(-45deg, var(--red) 0 4px, transparent 4px 8px);
+  }
+  .nerv-popup.alert-teal .pop-stripe-r {
+    background-image: repeating-linear-gradient(-45deg, var(--teal-bright) 0 4px, transparent 4px 8px);
+  }
+
+  .pop-body {
+    padding: 10px 22px 10px 12px;
+  }
+
+  /* 1. ACTIVE TIME REMAINING */
+  .pop-timer-head {
+    display: flex;
+    justify-content: space-between;
+    font: 700 9.5px var(--font-mono);
+    letter-spacing: 0.1em;
+    color: var(--amber-bright);
+    margin-bottom: 5px;
+  }
+  .pop-timer-canvas { display: block; width: 100%; height: 46px; }
+  .pop-tempo {
+    margin-top: 6px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+  }
+  .pop-tempo div {
+    border: 1px solid rgba(240, 135, 36, 0.4);
+    text-align: center;
+    font: 700 8.5px var(--font-mono);
+    padding: 2px 0;
+    color: rgba(242, 223, 212, 0.52);
+  }
+  .pop-tempo div.on { background: var(--amber); color: #0b0304; border-color: var(--amber); }
+  .pop-timer-sub {
+    margin-top: 6px;
+    font: 600 10.5px var(--font-mono);
+    color: rgba(242, 223, 212, 0.82);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* 2. NOW PLAYING */
+  .np-k { font: 700 8.5px var(--font-jp); letter-spacing: 0.12em; color: var(--amber); margin-bottom: 1px; }
+  .np-title { font-size: 14px; font-weight: 800; color: #fff; line-height: 1.2; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .np-artist { font-size: 11.5px; color: rgba(242, 223, 212, 0.82); padding-top: 4px; border-top: 1px solid rgba(240, 135, 36, 0.3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .np-prog { margin-top: 7px; height: 4px; background: rgba(240, 135, 36, 0.16); border: 1px solid rgba(240, 135, 36, 0.42); }
+  .np-prog-fill { height: 100%; background: var(--amber-bright); }
+  .np-time { margin-top: 3px; display: flex; justify-content: space-between; font: 600 9.5px var(--font-mono); color: var(--amber-bright); }
+
+  /* 3. FF.BIO LEVEL BARS */
+  .tele-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  .tele-val { font: 800 22px var(--font-mono); color: var(--teal-bright); }
+  .tele-bars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; height: 62px; align-items: end; border-bottom: 1px solid rgba(240, 135, 36, 0.35); padding-bottom: 4px; position: relative; }
+  .tele-bars::after { content: ""; position: absolute; left: 0; right: 0; bottom: 22%; border-top: 1px dashed rgba(217, 38, 38, 0.6); }
+  .tele-col { height: 100%; display: flex; flex-direction: column-reverse; gap: 2px; }
+  .tele-seg { flex: 1; background: rgba(240, 135, 36, 0.1); border: 1px solid rgba(240, 135, 36, 0.16); }
+  .tele-seg.on-cyan { background: var(--cyan); border-color: var(--cyan); }
+  .tele-seg.on-red { background: var(--red); border-color: var(--red); }
+  .tele-seg.on-amber { background: var(--amber); border-color: var(--amber); }
+  .tele-lbls { margin-top: 4px; display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; font: 700 9.5px var(--font-mono); color: var(--amber); }
+
+  /* 4. EVA CAPTION */
+  .cap-jp { font: 900 24px var(--font-jp); color: var(--kanji-red); line-height: 1.08; letter-spacing: 0.08em; }
+  .cap-en { margin-top: 4px; font: 800 10.5px var(--font-ui); letter-spacing: 0.14em; color: var(--amber-bright); }
+
+  /* 5. FF.BIO PHASE HARMONICS SCOPE */
+  .scope-canvas { display: block; width: 100%; height: 64px; background: rgba(4, 12, 9, 0.7); border: 1px solid rgba(82, 209, 156, 0.35); }
+  .scope-foot { margin-top: 5px; display: flex; justify-content: space-between; font: 700 9.5px var(--font-mono); color: var(--teal-bright); }
+
+  /* 6. FF.BIO A.T. FIELD RADAR */
+  .at-wrap { display: flex; align-items: center; gap: 12px; }
+  .at-svg { width: 74px; height: 74px; flex-shrink: 0; }
+  .at-sweep { transform-origin: 50px 50px; animation: radarSpin 3.6s linear infinite; }
+  .at-info { flex: 1; }
+  .at-pct { font: 800 24px var(--font-mono); color: var(--amber-bright); line-height: 1; }
+  .at-sub { margin-top: 4px; font: 700 9.5px var(--font-mono); color: rgba(242, 223, 212, 0.72); line-height: 1.4; }
+
+  /* 7. FF.BIO OFFSET STRIPS */
+  .off-list { display: flex; flex-direction: column; gap: 7px; }
+  .off-row { display: flex; flex-direction: column; gap: 2px; }
+  .off-head { display: flex; justify-content: space-between; font: 700 9.5px var(--font-mono); }
+  .off-badge { padding: 0 4px; font-size: 8.5px; border: 1px solid currentColor; }
+  .off-track { height: 6px; background: rgba(255, 255, 255, 0.07); position: relative; border-left: 1px solid var(--amber); border-right: 1px solid var(--amber); }
+  .off-bar { position: absolute; top: 1px; bottom: 1px; left: 0; background: var(--cyan); }
+  .off-bar.red { background: var(--red); }
+  .off-bar.amber { background: var(--amber); }
+
+  /* 8. FF.BIO TACTICAL QUOTA TABLE */
+  .tac-tbl { width: 100%; border-collapse: collapse; font: 700 10px var(--font-mono); }
+  .tac-tbl th { text-align: left; color: var(--amber); border-bottom: 1px solid rgba(240, 135, 36, 0.45); padding-bottom: 3px; font-size: 9px; }
+  .tac-tbl td { padding: 4px 2px; border-bottom: 1px solid rgba(240, 135, 36, 0.16); }
+  .tac-st-ok { color: var(--teal-bright); }
+  .tac-st-warn { color: var(--amber-bright); }
+  .tac-st-err { color: var(--red); }
+  .tac-foot { margin-top: 6px; display: flex; justify-content: space-between; font: 700 9px var(--font-mono); color: rgba(242, 223, 212, 0.65); }
+</style>
+</head>
+<body data-theme="nerv">
+<canvas id="eva-bg"></canvas>
+<div id="fx-layer"></div>
+
+<div id="viewport">
+  <section id="magi-frame">
+    <div id="magi-stage">
+      <div class="top-band left"><span class="band-kanji">提訴</span></div>
+      <div class="top-band right"><span class="band-kanji">決議</span></div>
+
+      <div class="meta-block">
+        <div class="meta-code">CODE : 378</div>
+        <div class="meta-lines">
+          <div>FILE : MAGI_SYS</div>
+          <div>EXTENTION : 2026</div>
+          <div>EX_MODE : AUTO</div>
+          <div>PRIORITY : AAA</div>
+          <div class="dim">TIME : <span id="meta-clock">--:--:--</span></div>
+        </div>
+      </div>
+
+      <div class="stamp-wrap">
+        <div id="decision-box" class="decision-box st-nominal">承認</div>
+      </div>
+
+      <svg id="conduit-svg" viewBox="0 0 1000 560" preserveAspectRatio="none">
+        <line x1="382" y1="334" x2="424" y2="292" stroke="var(--frame-red)" stroke-width="6"/>
+        <line x1="618" y1="334" x2="576" y2="292" stroke="var(--frame-red)" stroke-width="6"/>
+        <line x1="428" y1="448" x2="572" y2="448" stroke="var(--frame-red)" stroke-width="6"/>
+      </svg>
+
+      <div class="magi-emblem">MAGI</div>
+
+      <article id="block-top" class="magi-block st-nominal">
+        <div class="magi-block-inner">
+          <div class="block-bg-solid"></div>
+          <div class="block-level-fill" id="top-fill"></div>
+          <div class="block-content">
+            <div class="model-title" id="top-name">GPT-5.4</div>
+            <div class="model-pct" id="top-pct">--%</div>
+            <div class="model-sub" id="top-sub">5H --% · WK --%</div>
+          </div>
+        </div>
+      </article>
+
+      <article id="block-left" class="magi-block st-nominal">
+        <div class="magi-block-inner">
+          <div class="block-bg-solid"></div>
+          <div class="block-level-fill" id="left-fill"></div>
+          <div class="block-content">
+            <div class="model-title" id="left-name">Claude Opus 5.5</div>
+            <div class="model-pct" id="left-pct">--%</div>
+            <div class="model-sub" id="left-sub">5H --% · WK --%</div>
+          </div>
+        </div>
+      </article>
+
+      <article id="block-right" class="magi-block st-nominal">
+        <div class="magi-block-inner">
+          <div class="block-bg-solid"></div>
+          <div class="block-level-fill" id="right-fill"></div>
+          <div class="block-content">
+            <div class="model-title" id="right-name">Gemini 4 Neon</div>
+            <div class="model-pct" id="right-pct">--%</div>
+            <div class="model-sub" id="right-sub">5H --% · WK --%</div>
+          </div>
+        </div>
+      </article>
+    </div>
+
+    <div class="frame-foot">
+      <span>MAGI // NEURAL QUOTA MONITOR</span>
+      <span id="foot-right">SYNC --:--:--</span>
+    </div>
+  </section>
+</div>
+
+<div id="popup-layer"></div>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+
+  const EVA_HEX_TXT = ['WARNING', 'EMERGENCY', '警告', '非常事態', 'DANGER', 'MAGI', 'NERV'];
+  const EVA_VERT = '緊急事態発令　使徒襲来　第３新東京市　特務機関ＮＥＲＶ　パターン青　非常事態　活動限界　';
+  const EVA_CAPS = [
+    ['パターン青', 'PATTERN BLUE // MAGI ONLINE'],
+    ['特務機関ネルフ', 'NERV HQ // NEURAL QUOTA'],
+    ['同期率', 'SYNC RATIO 400%'],
+    ['主電源供給システム', 'MAIN ENERGY SUPPLY SYSTEM'],
+    ['活動限界', 'ACTIVE TIME REMAINING'],
+    ['警戒態勢', 'ALERT STATUS // MONITOR']
+  ];
+  const EVA_FONT = '"Yu Gothic","Meiryo","MS Gothic",sans-serif';
+  const SEG_MAP = {
+    '0': 'abcdef', '1': 'bc', '2': 'abged', '3': 'abgcd', '4': 'fgbc',
+    '5': 'afgcd', '6': 'afgedc', '7': 'abc', '8': 'abcdefg', '9': 'abcdfg', '-': 'g'
+  };
+
+  /* ================= UI CONFIG (hex_background OFF by default!) ================= */
+  const uiCfg = {
+    theme: 'nerv',
+    fx_enabled: true,
+    magi_scale: 0.92,
+    hex_background: false,
+    hex_opacity: 0.55,
+    hex_density: 0.45,
+    hazard_stripes: true,
+    taskbar_offset_px: -1,
+    host_taskbar_px: 40,
+    vertical_kanji: true,
+    vertical_kanji_opacity: 0.55,
+    popups: {
+      enabled: true,
+      interval_seconds: 22,
+      duration_seconds: 8,
+      scale: 0.82,
+      show_timer: true,
+      show_now_playing: true,
+      show_telemetry: true,
+      show_captions: true,
+      show_phase_scope: true,
+      show_at_field: true,
+      show_offset_strips: true,
+      show_tactical_table: true
+    }
+  };
+
+  let stateData = null;
+  let mediaState = { title: '', artist: '', playing: false, position: 0, duration: 0, updatedAt: 0 };
+  let lastTrackKey = '';
+
+  function getTaskbarPx() {
+    return uiCfg.taskbar_offset_px >= 0 ? uiCfg.taskbar_offset_px : uiCfg.host_taskbar_px;
+  }
+
+  function applyCssVars() {
+    document.documentElement.style.setProperty('--taskbar-h', getTaskbarPx() + 'px');
+    document.documentElement.style.setProperty('--stripe-h', uiCfg.hazard_stripes ? '15px' : '0px');
+    document.documentElement.style.setProperty('--magi-scale', String(Math.max(0.5, Math.min(1.0, uiCfg.magi_scale))));
+    document.documentElement.style.setProperty('--popup-scale', String(Math.max(0.5, Math.min(1.3, uiCfg.popups.scale || 0.82))));
+  }
+
+  /* ================= BACKGROUND CANVAS ================= */
+  const bg = {
+    canvas: $('eva-bg'),
+    ctx: null, W: 0, H: 0, R: 54,
+    cells: [], spr: null, sw: 0, sh: 0, sprTheme: '',
+    t: 0, prog: 0.15, phase: 'grow', hold: 0,
+    last: performance.now(), alertLevel: 0
+  };
+
+  function rgc(c, a) { return `rgba(${c[0]},${c[1]},${c[2]},${a})`; }
+
+  function buildHexSprites() {
+    const R = bg.R;
+    if (!R) return;
+    const isModern = uiCfg.theme === 'modern';
+    const S = isModern ? [[181, 141, 75], [213, 180, 101]] : [[240, 68, 32], [255, 152, 28]];
+    const F = isModern ? [[120, 92, 46], [150, 120, 60]] : [[205, 36, 20], [235, 122, 20]];
+    const pad = Math.ceil(R * 0.28) + 4;
+    const w = Math.ceil(2 * R + 2 * pad), h = Math.ceil(Math.sqrt(3) * R + 2 * pad);
+    bg.sw = w; bg.sh = h; bg.sprTheme = uiCfg.theme;
+
+    function mk(draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w / 2, h / 2); return c; }
+    function hex(x, cx, cy, r) {
+      x.beginPath();
+      for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; if (k) x.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a)); else x.moveTo(cx + r * Math.cos(a), cy + r * Math.sin(a)); }
+      x.closePath();
+    }
+    function ring(x, cx, cy, s) {
+      x.lineWidth = Math.max(1.5, R * 0.055); x.strokeStyle = rgc(s, 0.9);
+      x.shadowColor = rgc(s, 0.85); x.shadowBlur = R * 0.2; hex(x, cx, cy, R * 0.94); x.stroke();
+      x.shadowBlur = 0; x.lineWidth = Math.max(1, R * 0.022); x.strokeStyle = rgc(s, 0.72); hex(x, cx, cy, R * 0.8); x.stroke();
+    }
+    function tri(x, cx, cy, sz, up, col) {
+      x.fillStyle = col; x.beginPath();
+      if (up) { x.moveTo(cx, cy - sz); x.lineTo(cx + sz * 1.1, cy + sz * 0.8); x.lineTo(cx - sz * 1.1, cy + sz * 0.8); }
+      else { x.moveTo(cx, cy + sz); x.lineTo(cx + sz * 1.1, cy - sz * 0.8); x.lineTo(cx - sz * 1.1, cy - sz * 0.8); }
+      x.closePath(); x.fill();
+    }
+
+    const A = [[], []], B = [], C = [];
+    for (let si = 0; si < 2; si++) {
+      for (let ti = 0; ti < EVA_HEX_TXT.length; ti++) {
+        A[si][ti] = mk((x, cx, cy) => {
+          x.fillStyle = rgc(F[si], 0.42); hex(x, cx, cy, R * 0.8); x.fill();
+          ring(x, cx, cy, S[si]);
+          const tc = rgc(S[si], 0.95);
+          tri(x, cx, cy - R * 0.42, R * 0.11, true, tc); tri(x, cx, cy + R * 0.42, R * 0.11, false, tc);
+          const txt = EVA_HEX_TXT[ti];
+          let fs = R * (/[^\x00-\x7f]/.test(txt) ? 0.32 : 0.25);
+          x.font = `bold ${fs}px "Bahnschrift","Arial Narrow",${EVA_FONT}`;
+          const tw = x.measureText(txt).width;
+          if (tw > R * 1.25) { fs *= (R * 1.25) / tw; x.font = `bold ${fs}px "Bahnschrift","Arial Narrow",${EVA_FONT}`; }
+          x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = tc; x.fillText(txt, cx, cy + fs * 0.04);
+        });
+      }
+      B[si] = mk((x, cx, cy) => {
+        x.save(); hex(x, cx, cy, R * 0.8); x.clip();
+        x.fillStyle = rgc(F[si], 0.2); x.fillRect(0, 0, w, h);
+        x.fillStyle = rgc(F[si], 0.65);
+        const st = Math.max(3, R * 0.075);
+        for (let yy = cy - R; yy < cy + R; yy += st) x.fillRect(cx - R, yy, 2 * R, st * 0.45);
+        x.restore(); ring(x, cx, cy, S[si]);
+      });
+      C[si] = mk((x, cx, cy) => {
+        x.fillStyle = 'rgba(0,0,0,0.22)'; hex(x, cx, cy, R * 0.8); x.fill();
+        x.globalAlpha = 0.52; ring(x, cx, cy, S[si]);
+      });
+    }
+    bg.spr = { A, B, C };
+  }
+
+  function buildHexGrid() {
+    const c = bg.canvas;
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    bg.W = window.innerWidth; bg.H = window.innerHeight;
+    c.width = Math.round(bg.W * dpr); c.height = Math.round(bg.H * dpr);
+    bg.ctx = c.getContext('2d');
+    bg.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const R = Math.max(38, bg.H * 0.056);
+    bg.R = R;
+    const dx = R * 1.5, dy = Math.sqrt(3) * R;
+    const cols = Math.ceil(bg.W / dx) + 2, rows = Math.ceil(bg.H / dy) + 2;
+    const mx = Math.hypot(bg.W / 2, bg.H / 2);
+    const cells = [];
+    for (let col = 0; col < cols; col++) {
+      for (let row = 0; row < rows; row++) {
+        const x = col * dx, y = row * dy + (col & 1 ? dy / 2 : 0);
+        const d = Math.min(1, Math.hypot(x - bg.W / 2, y - bg.H / 2) / mx);
+        const q = Math.random();
+        cells.push({ x, y, d, th: d * 0.65 + Math.random() * 0.35, kind: q < 0.5 ? 0 : q < 0.78 ? 1 : 2, ci: Math.random() < 0.68 ? 0 : 1, tr: Math.random(), a: 0, on: false, fl: 0, ph: Math.random() * Math.PI * 2 });
+      }
+    }
+    bg.cells = cells;
+    buildHexSprites();
+  }
+
+  function drawHazardBand(ctx, y, h, offset, col, alpha) {
+    const P = h * 1.7;
+    ctx.fillStyle = 'rgba(8, 2, 3, 0.85)'; ctx.fillRect(0, y, bg.W, h);
+    ctx.fillStyle = col; ctx.globalAlpha = alpha;
+    for (let x = -h - P + (offset % P); x < bg.W + h + P; x += P) {
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + P * 0.48, y); ctx.lineTo(x + P * 0.48 - h, y + h); ctx.lineTo(x - h, y + h); ctx.closePath(); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawBackground(now) {
+    const dt = Math.min(0.1, (now - bg.last) / 1000);
+    bg.last = now; bg.t += dt;
+    const ctx = bg.ctx;
+    if (!ctx) return;
+
+    const isModern = uiCfg.theme === 'modern';
+    ctx.fillStyle = isModern ? '#08080a' : '#070203';
+    ctx.fillRect(0, 0, bg.W, bg.H);
+
+    if (uiCfg.hex_background) {
+      if (!bg.spr || bg.sprTheme !== uiCfg.theme) buildHexSprites();
+      const maxProg = Math.max(0.1, Math.min(0.9, uiCfg.hex_density));
+      if (bg.phase === 'grow') { bg.prog += dt * 0.035; if (bg.prog >= maxProg) { bg.prog = maxProg; bg.phase = 'hold'; bg.hold = 0; } }
+      else if (bg.phase === 'hold') { bg.hold += dt; if (bg.hold > 7) bg.phase = 'out'; }
+      else { bg.prog -= dt * 0.05; if (bg.prog <= 0.08) { bg.prog = 0.08; bg.phase = 'grow'; } }
+
+      const spr = bg.spr, ripple = (bg.t * 0.22) % 1.8, fk = 1 - Math.exp(-dt * 4);
+      const sw2 = bg.sw / 2, sh2 = bg.sh / 2, ghost = spr.C[0], baseOp = uiCfg.hex_opacity;
+      for (let i = 0; i < bg.cells.length; i++) {
+        const c = bg.cells[i], on = c.th < bg.prog;
+        if (on !== c.on) { c.on = on; if (on) c.fl = 0.22 + Math.random() * 0.25; }
+        c.a += ((on ? 1 : 0) - c.a) * fk;
+        if (c.a < 0.01 && !on) c.a = 0;
+        if (c.a < 0.95) { ctx.globalAlpha = Math.min(1, 0.16 * baseOp * (1 - c.a)); ctx.drawImage(ghost, c.x - sw2, c.y - sh2); }
+        if (c.a <= 0.01) continue;
+        let m = 1 - 0.14 * (0.5 + 0.5 * Math.sin(bg.t * 2.6 + c.ph));
+        if (c.fl > 0) { c.fl -= dt; m = Math.random() < 0.5 ? 0.18 : 0.9; }
+        const rd = (c.d - ripple) / 0.08; m += 0.55 * Math.exp(-rd * rd);
+        const sp = c.kind === 0 ? spr.A[c.ci][Math.floor(c.tr * spr.A[c.ci].length)] : c.kind === 1 ? spr.B[c.ci] : spr.C[c.ci];
+        ctx.globalAlpha = Math.min(1, c.a * m * baseOp); ctx.drawImage(sp, c.x - sw2, c.y - sh2);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    if (uiCfg.vertical_kanji) {
+      const tb = getTaskbarPx(), usableH = bg.H - tb;
+      const fs = Math.max(15, bg.H * 0.022), step = fs * 1.28, n = EVA_VERT.length;
+      const rows = Math.ceil(usableH / step) + 2, pos = bg.t * 24;
+      ctx.save();
+      ctx.beginPath(); ctx.rect(0, uiCfg.hazard_stripes ? 16 : 0, bg.W, usableH - (uiCfg.hazard_stripes ? 32 : 0)); ctx.clip();
+      ctx.font = `bold ${fs}px ${EVA_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = isModern ? `rgba(213, 180, 101, ${uiCfg.vertical_kanji_opacity})` : `rgba(235, 76, 36, ${uiCfg.vertical_kanji_opacity})`;
+      for (let col = 0; col < 2; col++) {
+        const off = pos * (col ? 1 : -1), base = Math.floor(off / step), fr = off - base * step;
+        const xPos = col ? bg.W * 0.985 : bg.W * 0.015;
+        for (let kk = 0; kk <= rows; kk++) ctx.fillText(EVA_VERT[(((kk + base) % n) + n) % n], xPos, kk * step - fr);
+      }
+      ctx.restore();
+    }
+
+    if (uiCfg.hazard_stripes) {
+      const sh = 15, tb = getTaskbarPx(), botY = Math.max(sh + 100, bg.H - tb - sh);
+      const stripeCol = bg.alertLevel === 2 ? '#e03024' : (isModern ? '#d5b465' : '#f08724');
+      const lineCol = bg.alertLevel === 2 ? '#ff3a28' : (isModern ? '#b58d4b' : '#d94e34');
+      drawHazardBand(ctx, 0, sh, bg.t * 16, stripeCol, isModern ? 0.55 : 0.78);
+      drawHazardBand(ctx, botY, sh, -bg.t * 16 + 10000, stripeCol, isModern ? 0.55 : 0.78);
+      ctx.fillStyle = lineCol; ctx.fillRect(0, sh, bg.W, 2); ctx.fillRect(0, botY - 2, bg.W, 2);
+    }
+  }
+
+  /* ================= 7-SEGMENT RENDERER ================= */
+  function drawSeg(ctx, cx, cy, len, th, vert) {
+    const h = len / 2, t2 = th / 2;
+    ctx.beginPath();
+    if (vert) { ctx.moveTo(cx, cy - h); ctx.lineTo(cx + t2, cy - h + t2); ctx.lineTo(cx + t2, cy + h - t2); ctx.lineTo(cx, cy + h); ctx.lineTo(cx - t2, cy + h - t2); ctx.lineTo(cx - t2, cy - h + t2); }
+    else { ctx.moveTo(cx - h, cy); ctx.lineTo(cx - h + t2, cy - t2); ctx.lineTo(cx + h - t2, cy - t2); ctx.lineTo(cx + h, cy); ctx.lineTo(cx + h - t2, cy + t2); ctx.lineTo(cx - h + t2, cy + t2); }
+    ctx.closePath(); ctx.fill();
+  }
+
+  function renderSevenSeg(canvas, text, colorHex) {
+    if (!canvas) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.round((canvas.clientWidth || 260) * dpr), h = Math.round((canvas.clientHeight || 46) * dpr);
+    if (w < 10 || h < 10) return;
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, w, h);
+    const digits = text.replace(/:/g, '').length, colons = text.length - digits;
+    const availW = w * 0.94, dh = h * 0.84, dw = Math.min(dh * 0.56, availW / (digits * 1.24 + colons * 0.45));
+    const gap = dw * 0.24, cw = dw * 0.42, totalW = digits * dw + Math.max(0, digits - 1) * gap + colons * cw;
+    const x = (w - totalW) / 2, y = (h - dh) / 2, th = dw * 0.2, g = th * 0.14, hl = dw - th - 2 * g, vl = dh / 2 - th / 2 - 2 * g;
+    ctx.save(); ctx.translate(x + dh * 0.06, y); ctx.transform(1, 0, -0.09, 1, 0, 0);
+    let cx = 0;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (ch === ':') {
+        ctx.fillStyle = colorHex; ctx.globalAlpha = 0.95;
+        ctx.fillRect(cx + cw / 2 - dw * 0.1, dh * 0.27, dw * 0.2, dw * 0.2);
+        ctx.fillRect(cx + cw / 2 - dw * 0.1, dh * 0.65, dw * 0.2, dw * 0.2);
+        cx += cw;
+      } else {
+        const on = SEG_MAP[ch] || '';
+        const S = { a: [cx + dw / 2, th / 2, hl, 0], d: [cx + dw / 2, dh - th / 2, hl, 0], g: [cx + dw / 2, dh / 2, hl, 0], f: [cx + th / 2, dh / 4 + th / 4, vl, 1], b: [cx + dw - th / 2, dh / 4 + th / 4, vl, 1], e: [cx + th / 2, 3 * dh / 4 - th / 4, vl, 1], c: [cx + dw - th / 2, 3 * dh / 4 - th / 4, vl, 1] };
+        ctx.fillStyle = colorHex; ctx.globalAlpha = 0.09;
+        for (const k in S) drawSeg(ctx, S[k][0], S[k][1], S[k][2], th, S[k][3]);
+        ctx.globalAlpha = 0.98;
+        for (const k in S) if (on.indexOf(k) >= 0) drawSeg(ctx, S[k][0], S[k][1], S[k][2], th, S[k][3]);
+        cx += dw + gap;
+      }
+    }
+    ctx.restore();
+  }
+
+  /* ================= COLLISION-FREE RANDOM POPUP PLACEMENT ================= */
+  const popupState = {
+    activeEl: null,
+    timerId: null,
+    hideId: null,
+    tickId: null,
+    cycleIdx: 0,
+    lastPos: null
+  };
+
+  function getProtectedRects() {
+    const rects = [];
+    const pad = 16;
+    const selectors = ['.block-content', '.meta-block', '.decision-box', '.magi-emblem', '.top-band'];
+    document.querySelectorAll(selectors.join(',')).forEach((el) => {
+      const r = el.getBoundingClientRect();
+      if (r.width > 5 && r.height > 5) {
+        rects.push({ x1: r.left - pad, y1: r.top - pad, x2: r.right + pad, y2: r.bottom + pad, critical: el.classList.contains('block-content') });
+      }
+    });
+    return rects;
+  }
+
+  function overlapArea(a, b) {
+    const w = Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1);
+    const h = Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1);
+    return (w > 0 && h > 0) ? w * h : 0;
+  }
+
+  function placePopupSafely(el) {
+    const scale = Math.max(0.5, Math.min(1.3, uiCfg.popups.scale || 0.82));
+    // Measure actual scaled footprint (including 22px top tag)
+    const tagH = Math.ceil(22 * scale);
+    const pw = Math.ceil(el.offsetWidth * scale) + 8;
+    const ph = Math.ceil(el.offsetHeight * scale) + 8;
+
+    const tb = getTaskbarPx();
+    const stripe = uiCfg.hazard_stripes ? 18 : 6;
+    const sidePad = uiCfg.vertical_kanji ? Math.max(46, window.innerWidth * 0.036) : 22;
+
+    const minX = sidePad;
+    const maxX = Math.max(minX + 10, window.innerWidth - sidePad - pw);
+    const minY = stripe + tagH + 10;
+    const maxY = Math.max(minY + 10, window.innerHeight - tb - stripe - ph - 10);
+
+    const protectedRects = getProtectedRects();
+    let best = null;
+    let bestScore = Infinity;
+
+    for (let i = 0; i < 90; i++) {
+      const x = minX + Math.random() * (maxX - minX);
+      const y = minY + Math.random() * (maxY - minY);
+      const cand = { x1: x, y1: y - tagH, x2: x + pw, y2: y + ph };
+
+      let penalty = 0;
+      for (let k = 0; k < protectedRects.length; k++) {
+        const ov = overlapArea(cand, protectedRects[k]);
+        if (ov > 0) penalty += ov * (protectedRects[k].critical ? 50 : 6);
+      }
+
+      // Encourage visual variety: slightly penalize appearing right next to the previous popup
+      if (popupState.lastPos) {
+        const dist = Math.hypot(x - popupState.lastPos.x, y - popupState.lastPos.y);
+        if (dist < 220) penalty += (220 - dist) * 2;
+      }
+
+      if (penalty < bestScore) {
+        bestScore = penalty;
+        best = { x, y };
+        if (penalty === 0) break;
+      }
+    }
+
+    if (best) {
+      el.style.left = Math.round(best.x) + 'px';
+      el.style.top = Math.round(best.y) + 'px';
+      popupState.lastPos = best;
+    }
+  }
+
+  /* ================= 8 NERV & FF.BIO POPUP GENERATORS ================= */
+  function liveMediaPos() {
+    if (!mediaState.title || !mediaState.duration) return 0;
+    const elapsed = mediaState.playing ? (Date.now() - mediaState.updatedAt) / 1000 : 0;
+    return Math.min(mediaState.duration, Math.max(0, mediaState.position + elapsed));
+  }
+  function fmtMmSs(sec) {
+    sec = Math.max(0, Math.floor(sec));
+    const m = Math.floor(sec / 60), s = sec % 60;
+    return `${m}:${s < 10 ? '0' : ''}${s}`;
+  }
+  function fmtSegTrackRem(sec) {
+    sec = Math.max(0, sec);
+    const m = Math.floor(sec / 60), s = Math.floor(sec % 60), cs = Math.floor((sec - Math.floor(sec)) * 100);
+    const p2 = (n) => (n < 10 ? '0' : '') + n;
+    return `${m}:${p2(s)}:${p2(cs)}`;
+  }
+  function getNearestQuotaReset() {
+    if (!stateData || !Array.isArray(stateData.providers)) return null;
+    const now = Date.now();
+    let best = null;
+    stateData.providers.forEach((p) => {
+      const iso = p.primary && p.primary.reset_at;
+      const t = iso ? Date.parse(iso) : NaN;
+      if (!Number.isNaN(t) && t > now && (!best || t < best.t)) best = { t, name: p.display_name || p.node_id };
+    });
+    return best;
+  }
+
+  function clearActivePopup() {
+    if (popupState.tickId) { clearInterval(popupState.tickId); popupState.tickId = null; }
+    if (popupState.hideId) { clearTimeout(popupState.hideId); popupState.hideId = null; }
+    if (popupState.activeEl) { popupState.activeEl.remove(); popupState.activeEl = null; }
+  }
+
+  function showPopup(forceKind) {
+    const pcfg = uiCfg.popups || {};
+    if (!forceKind && !pcfg.enabled) return;
+
+    const hasTrack = !!(mediaState.title && mediaState.duration > 0);
+    const pool = [];
+    if (pcfg.show_timer) pool.push('timer');
+    if (pcfg.show_now_playing && hasTrack) pool.push('now_playing');
+    if (pcfg.show_telemetry) pool.push('telemetry');
+    if (pcfg.show_phase_scope) pool.push('phase_scope');
+    if (pcfg.show_at_field) pool.push('at_field');
+    if (pcfg.show_offset_strips) pool.push('offset_strips');
+    if (pcfg.show_tactical_table) pool.push('tactical_table');
+    if (pcfg.show_captions) pool.push('caption');
+
+    if (!forceKind && !pool.length) return;
+    const kind = forceKind || pool[popupState.cycleIdx++ % pool.length];
+
+    clearActivePopup();
+
+    const layer = $('popup-layer');
+    const el = document.createElement('div');
+    el.className = 'nerv-popup';
+
+    const byId = {};
+    if (stateData && stateData.providers) stateData.providers.forEach((p) => { byId[p.id] = p; });
+    const avg = (stateData && stateData.overall && stateData.overall.avg_remaining_pct) ?? 0;
+
+    if (kind === 'timer') {
+      const isTrack = hasTrack;
+      if (!isTrack && bg.alertLevel === 2) el.classList.add('alert-red');
+      el.innerHTML = `
+        <div class="pop-tag">活動限界まで  ACTIVE TIME</div>
+        <div class="pop-stripe-r"></div>
+        <div class="pop-body">
+          <div class="pop-timer-head">
+            <span>${isTrack ? 'TRACK REMAINING' : 'NEXT QUOTA RESET'}</span>
+            <span>${isTrack ? (mediaState.playing ? 'PLAYING' : 'PAUSED') : 'MAGI'}</span>
+          </div>
+          <canvas class="pop-timer-canvas"></canvas>
+          <div class="pop-tempo"><div>STOP</div><div>SLOW</div><div>NORMAL</div><div>RACING</div></div>
+          <div class="pop-timer-sub"></div>
+        </div>`;
+      layer.appendChild(el);
+      placePopupSafely(el);
+      const cv = el.querySelector('.pop-timer-canvas'), subEl = el.querySelector('.pop-timer-sub'), cells = el.querySelectorAll('.pop-tempo div');
+      const upd = () => {
+        const col = el.classList.contains('alert-red') ? '#ff3a28' : '#ffa834';
+        if (mediaState.title && mediaState.duration > 0) {
+          const rem = Math.max(0, mediaState.duration - liveMediaPos());
+          renderSevenSeg(cv, fmtSegTrackRem(rem), rem < 15 ? '#ff3a28' : col);
+          subEl.textContent = `${mediaState.title}${mediaState.artist ? ' — ' + mediaState.artist : ''}`;
+          const act = !mediaState.playing ? 0 : rem < 15 ? 3 : 2;
+          cells.forEach((c, idx) => c.classList.toggle('on', idx === act));
+        } else {
+          const nr = getNearestQuotaReset();
+          if (nr) {
+            const diff = Math.max(0, Math.floor((nr.t - Date.now()) / 1000));
+            const h = Math.floor(diff / 3600), m = Math.floor((diff % 3600) / 60), s = diff % 60;
+            const p2 = (n) => (n < 10 ? '0' : '') + n;
+            renderSevenSeg(cv, `${p2(h)}:${p2(m)}:${p2(s)}`, col);
+            subEl.textContent = `TARGET // ${nr.name}`;
+          } else { renderSevenSeg(cv, '00:00:00', col); subEl.textContent = 'QUOTA STANDBY'; }
+          cells.forEach((c, idx) => c.classList.toggle('on', idx === 1));
+        }
+      };
+      upd();
+      popupState.tickId = setInterval(upd, 90);
+
+    } else if (kind === 'now_playing') {
+      el.innerHTML = `
+        <div class="pop-tag">${mediaState.playing ? '再生中  NOW PLAYING' : '一時停止  PAUSED'}</div>
+        <div class="pop-stripe-r"></div>
+        <div class="pop-body">
+          <div class="np-k">01  曲名  TITLE</div>
+          <div class="np-title"></div>
+          <div class="np-k">02  アーティスト  ARTIST</div>
+          <div class="np-artist"></div>
+          <div class="np-prog"><div class="np-prog-fill"></div></div>
+          <div class="np-time"><span class="t-cur">0:00</span><span class="t-rem">-0:00</span></div>
+        </div>`;
+      el.querySelector('.np-title').textContent = mediaState.title || 'NO MEDIA PLAYING';
+      el.querySelector('.np-artist').textContent = mediaState.artist || 'WINDOWS SMTC STANDBY';
+      layer.appendChild(el);
+      placePopupSafely(el);
+      const fill = el.querySelector('.np-prog-fill'), tCur = el.querySelector('.t-cur'), tRem = el.querySelector('.t-rem');
+      const upd = () => {
+        const dur = Math.max(1, mediaState.duration || 1), pos = liveMediaPos();
+        fill.style.width = Math.min(100, (pos / dur) * 100) + '%';
+        tCur.textContent = fmtMmSs(pos); tRem.textContent = '-' + fmtMmSs(Math.max(0, dur - pos));
+      };
+      upd();
+      popupState.tickId = setInterval(upd, 500);
+
+    } else if (kind === 'telemetry') {
+      const nodes = [byId.codex, byId.claude, byId.gemini];
+      const colsHtml = nodes.map((n) => {
+        const pct = n ? (n.remaining_pct ?? 0) : 0, lit = Math.round((pct / 100) * 10);
+        const cls = pct <= 0 ? 'on-red' : pct < 20 ? 'on-amber' : 'on-cyan';
+        let segs = ''; for (let i = 0; i < 10; i++) segs += `<div class="tele-seg ${i < lit ? cls : ''}"></div>`;
+        return `<div class="tele-col">${segs}</div>`;
+      }).join('');
+      el.innerHTML = `
+        <div class="pop-tag">水位柱  LEVEL BARS</div>
+        <div class="pop-stripe-r"></div>
+        <div class="pop-body">
+          <div class="tele-row">
+            <span style="font:700 9.5px var(--font-mono);color:var(--amber);letter-spacing:0.1em;">RESERVE POOL</span>
+            <span class="tele-val">${avg}%</span>
+          </div>
+          <div class="tele-bars">${colsHtml}</div>
+          <div class="tele-lbls"><span>GPT</span><span>CLAUDE</span><span>GEMINI</span></div>
+        </div>`;
+      layer.appendChild(el);
+      placePopupSafely(el);
+
+    } else if (kind === 'phase_scope') {
+      el.classList.add('alert-teal');
+      el.innerHTML = `
+        <div class="pop-tag">位相同期  PHASE HARMONICS</div>
+        <div class="pop-stripe-r"></div>
+        <div class="pop-body">
+          <canvas class="scope-canvas"></canvas>
+          <div class="scope-foot"><span>HARMONIC A10</span><span>SYNC ${Math.max(12, avg)}% // ${avg >= 45 ? 'LOCK' : 'DRIFT'}</span></div>
+        </div>`;
+      layer.appendChild(el);
+      placePopupSafely(el);
+      const sc = el.querySelector('.scope-canvas');
+      let ph = 0;
+      const drawScope = () => {
+        const w = sc.clientWidth || 260, h = sc.clientHeight || 64;
+        if (sc.width !== w || sc.height !== h) { sc.width = w; sc.height = h; }
+        const x = sc.getContext('2d');
+        x.clearRect(0, 0, w, h);
+        x.strokeStyle = 'rgba(82,209,156,0.22)'; x.lineWidth = 1;
+        x.beginPath(); x.moveTo(0, h / 2); x.lineTo(w, h / 2); x.stroke();
+        ph += 0.14;
+        const drawWave = (col, freq, amp, shift) => {
+          x.strokeStyle = col; x.lineWidth = 1.6; x.beginPath();
+          for (let px = 0; px <= w; px += 3) {
+            const py = h / 2 + Math.sin(px * freq + ph + shift) * amp * Math.sin(px / w * Math.PI);
+            if (px === 0) x.moveTo(px, py); else x.lineTo(px, py);
+          }
+          x.stroke();
+        };
+        drawWave('#52d19c', 0.045, h * 0.34, 0);
+        drawWave('#ffa834', 0.055, h * 0.24, 1.3);
+      };
+      drawScope();
+      popupState.tickId = setInterval(drawScope, 55);
+
+    } else if (kind === 'at_field') {
+      el.innerHTML = `
+        <div class="pop-tag">A.T.フィールド  NEUTRALIZATION</div>
+        <div class="pop-stripe-r"></div>
+        <div class="pop-body">
+          <div class="at-wrap">
+            <svg class="at-svg" viewBox="0 0 100 100">
+              <polygon points="50,6 81,19 94,50 81,81 50,94 19,81 6,50 19,19" fill="none" stroke="#f08724" stroke-width="2" opacity="0.85"/>
+              <polygon points="50,20 71,29 80,50 71,71 50,80 29,71 20,50 29,29" fill="none" stroke="#f08724" stroke-width="1.2" opacity="0.55"/>
+              <polygon points="50,34 61,39 66,50 61,61 50,66 39,61 34,50 39,39" fill="rgba(240,135,36,0.18)" stroke="#ffa834" stroke-width="1"/>
+              <line x1="50" y1="6" x2="50" y2="94" stroke="#f08724" stroke-width="0.7" opacity="0.35"/>
+              <line x1="6" y1="50" x2="94" y2="50" stroke="#f08724" stroke-width="0.7" opacity="0.35"/>
+              <g class="at-sweep"><line x1="50" y1="50" x2="50" y2="8" stroke="#52d19c" stroke-width="2"/></g>
+            </svg>
+            <div class="at-info">
+              <div class="at-pct">${100 - avg}%</div>
+              <div class="at-sub">FIELD LOAD // MAGI<br>COUNTER ${Math.round(avg * 1.4)} KU<br>SECTOR TOKYO-3</div>
+            </div>
+          </div>
+        </div>`;
+      layer.appendChild(el);
+      placePopupSafely(el);
+
+    } else if (kind === 'offset_strips') {
+      const list = [byId.codex, byId.claude, byId.gemini].filter(Boolean);
+      const rows = list.map((p) => {
+        const pct = p.remaining_pct ?? 0;
+        const cls = pct <= 0 ? 'red' : pct < 20 ? 'amber' : '';
+        const stCol = pct <= 0 ? 'var(--red)' : pct < 20 ? 'var(--amber-bright)' : 'var(--teal-bright)';
+        const stTxt = pct <= 0 ? 'LIMIT' : pct < 20 ? 'DRIFT' : 'LOCK';
+        return `<div class="off-row">
+          <div class="off-head">
+            <span>${p.display_name || p.id.toUpperCase()}</span>
+            <span style="color:${stCol}">${pct}% <span class="off-badge">${stTxt}</span></span>
+          </div>
+          <div class="off-track"><div class="off-bar ${cls}" style="width:${Math.max(4, pct)}%"></div></div>
+        </div>`;
+      }).join('');
+      el.innerHTML = `
+        <div class="pop-tag">偏差履歴  OFFSET STRIPS</div>
+        <div class="pop-stripe-r"></div>
+        <div class="pop-body"><div class="off-list">${rows}</div></div>`;
+      layer.appendChild(el);
+      placePopupSafely(el);
+
+    } else if (kind === 'tactical_table') {
+      const list = [byId.codex, byId.claude, byId.gemini].filter(Boolean);
+      const trs = list.map((p) => {
+        const h5 = p.primary?.remaining_pct ?? 0;
+        const wk = p.secondary?.remaining_pct ?? 0;
+        const cls = p.remaining_pct <= 0 ? 'tac-st-err' : p.remaining_pct < 20 ? 'tac-st-warn' : 'tac-st-ok';
+        const st = p.remaining_pct <= 0 ? 'LIMIT' : p.remaining_pct < 20 ? 'WARN' : 'OK';
+        return `<tr><td>${(p.display_name || p.id).slice(0, 13)}</td><td>${h5}%</td><td>${wk}%</td><td class="${cls}">${st}</td></tr>`;
+      }).join('');
+      el.innerHTML = `
+        <div class="pop-tag">戦術一覧  TACTICAL QUOTA</div>
+        <div class="pop-stripe-r"></div>
+        <div class="pop-body">
+          <table class="tac-tbl">
+            <thead><tr><th>NODE</th><th>5H</th><th>WK</th><th>ST</th></tr></thead>
+            <tbody>${trs}</tbody>
+          </table>
+          <div class="tac-foot"><span>SRC: INTERNAL</span><span>MAGI-01</span></div>
+        </div>`;
+      layer.appendChild(el);
+      placePopupSafely(el);
+
+    } else {
+      const cap = EVA_CAPS[Math.floor(Math.random() * EVA_CAPS.length)];
+      if (bg.alertLevel === 2) el.classList.add('alert-red');
+      el.innerHTML = `
+        <div class="pop-tag">特務機関  NERV ALERT</div>
+        <div class="pop-stripe-r"></div>
+        <div class="pop-body">
+          <div class="cap-jp">${cap[0]}</div>
+          <div class="cap-en">${cap[1]}</div>
+        </div>`;
+      layer.appendChild(el);
+      placePopupSafely(el);
+    }
+
+    popupState.activeEl = el;
+    const durMs = Math.max(3, Number(pcfg.duration_seconds) || 8) * 1000;
+    popupState.hideId = setTimeout(() => {
+      if (popupState.activeEl === el) {
+        el.classList.add('leaving');
+        setTimeout(() => { if (popupState.activeEl === el) clearActivePopup(); }, 440);
+      }
+    }, durMs);
+  }
+
+  function restartPopupScheduler() {
+    if (popupState.timerId) { clearInterval(popupState.timerId); popupState.timerId = null; }
+    const pcfg = uiCfg.popups || {};
+    if (!pcfg.enabled) { clearActivePopup(); return; }
+    const intervalMs = Math.max(8, Number(pcfg.interval_seconds) || 22) * 1000;
+    popupState.timerId = setInterval(() => showPopup(), intervalMs);
+  }
+
+  /* ================= DATA BINDING ================= */
+  function fmtShortReset(isoStr) {
+    if (!isoStr) return '';
+    const target = Date.parse(isoStr);
+    if (Number.isNaN(target)) return '';
+    const diff = Math.max(0, Math.floor((target - Date.now()) / 1000));
+    if (diff >= 86400) return `${Math.floor(diff / 86400)}D ${Math.floor((diff % 86400) / 3600)}H`;
+    const h = Math.floor(diff / 3600), m = Math.floor((diff % 3600) / 60);
+    return h > 0 ? `${h}H ${m < 10 ? '0' : ''}${m}M` : `${m}M`;
+  }
+
+  function applyUiSettings(ui) {
+    if (!ui) return;
+    if (ui.theme !== undefined) uiCfg.theme = ui.theme === 'modern' ? 'modern' : 'nerv';
+    if (ui.fx_enabled !== undefined) uiCfg.fx_enabled = !!ui.fx_enabled;
+    if (ui.magi_scale !== undefined) uiCfg.magi_scale = Number(ui.magi_scale);
+    if (ui.hex_background !== undefined) uiCfg.hex_background = !!ui.hex_background;
+    if (ui.hex_opacity !== undefined) uiCfg.hex_opacity = Number(ui.hex_opacity);
+    if (ui.hex_density !== undefined) uiCfg.hex_density = Number(ui.hex_density);
+    if (ui.hazard_stripes !== undefined) uiCfg.hazard_stripes = !!ui.hazard_stripes;
+    if (ui.taskbar_offset_px !== undefined) uiCfg.taskbar_offset_px = Number(ui.taskbar_offset_px);
+    if (ui.vertical_kanji !== undefined) uiCfg.vertical_kanji = !!ui.vertical_kanji;
+    if (ui.vertical_kanji_opacity !== undefined) uiCfg.vertical_kanji_opacity = Number(ui.vertical_kanji_opacity);
+    if (ui.popups && typeof ui.popups === 'object') Object.assign(uiCfg.popups, ui.popups);
+
+    document.body.dataset.theme = uiCfg.theme;
+    document.body.classList.toggle('no-fx', !uiCfg.fx_enabled);
+    applyCssVars();
+    restartPopupScheduler();
+  }
+
+  function renderChamber(slotPrefix, blockId, provider) {
+    if (!provider) return;
+    const el = $(blockId);
+    const pct = provider.remaining_pct ?? 0;
+    const isLowLiquid = provider.status !== 'exhausted' && provider.status !== 'standby' && pct < 55;
+    el.className = 'magi-block st-' + (provider.status || 'nominal') + (isLowLiquid ? ' low-level' : '');
+    $(slotPrefix + '-name').textContent = provider.display_name || provider.node_id || provider.id.toUpperCase();
+    $(slotPrefix + '-pct').textContent = pct + '%';
+    $(slotPrefix + '-fill').style.height = (provider.status === 'exhausted' ? 100 : Math.max(28, pct)) + '%';
+
+    const p1 = provider.primary || {}, p2 = provider.secondary || {};
+    const r1 = fmtShortReset(p1.reset_at), r2 = fmtShortReset(p2.reset_at);
+    const parts = [];
+    if (p1.remaining_pct !== undefined) parts.push(`${p1.short_label || '5H'} ${p1.remaining_pct}%${r1 ? ' (' + r1 + ')' : ''}`);
+    if (p2.remaining_pct !== undefined) parts.push(`${p2.short_label || 'WK'} ${p2.remaining_pct}%${r2 ? ' (' + r2 + ')' : ''}`);
+    $(slotPrefix + '-sub').textContent = parts.join('  ·  ');
+  }
+
+  function renderData(data) {
+    if (!data || !Array.isArray(data.providers)) return;
+    stateData = data;
+    applyUiSettings(data.ui);
+
+    const overall = data.overall || {};
+    const st = overall.status || 'nominal';
+    bg.alertLevel = (st === 'critical' || st === 'exhausted') ? 2 : (st === 'caution' ? 1 : 0);
+
+    const box = $('decision-box');
+    box.className = 'decision-box st-' + st;
+    box.textContent = st === 'nominal' ? '承認' : st === 'caution' ? '審議中' : '否決';
+
+    const byId = {};
+    data.providers.forEach((p) => { byId[p.id] = p; });
+    renderChamber('top', 'block-top', byId.codex);
+    renderChamber('left', 'block-left', byId.claude);
+    renderChamber('right', 'block-right', byId.gemini);
+
+    if (data.updated_at) {
+      const d = new Date(data.updated_at);
+      if (!Number.isNaN(d.getTime())) $('foot-right').textContent = 'SYNC ' + d.toLocaleTimeString('ru-RU', { hour12: false });
+    }
+  }
+
+  function handleMediaUpdate(m) {
+    if (!m) return;
+    const key = (m.title || '') + '|' + (m.artist || '');
+    const trackChanged = !!(m.title && key !== lastTrackKey);
+    lastTrackKey = key;
+    mediaState = { title: m.title || '', artist: m.artist || '', playing: !!m.playing, position: Number(m.position) || 0, duration: Number(m.duration) || 0, updatedAt: Date.now() };
+    if (trackChanged && uiCfg.popups.enabled && uiCfg.popups.show_now_playing) showPopup('now_playing');
+  }
+
+  window.triggerMagiPopup = (kind) => showPopup(kind || null);
+
+  if (window.chrome && window.chrome.webview) {
+    window.chrome.webview.addEventListener('message', (ev) => {
+      const msg = ev.data;
+      if (!msg) return;
+      if (msg.type === 'limits') renderData(msg.payload);
+      else if (msg.type === 'ui') applyUiSettings(msg.payload);
+      else if (msg.type === 'media') handleMediaUpdate(msg.payload);
+      else if (msg.type === 'host' && typeof msg.taskbarHeight === 'number') { uiCfg.host_taskbar_px = msg.taskbarHeight; applyCssVars(); }
+      else if (msg.type === 'test_popup') showPopup(msg.kind || null);
+    });
+  }
+
+  function fetchFallback() {
+    fetch('../limits.json?t=' + Date.now())
+      .then((r) => r.ok ? r.json() : null)
+      .then((d) => { if (d) renderData(d); })
+      .catch(() => {});
+  }
+
+  applyCssVars();
+  buildHexGrid();
+  window.addEventListener('resize', buildHexGrid);
+  requestAnimationFrame(function loop(now) { drawBackground(now); requestAnimationFrame(loop); });
+  $('meta-clock').textContent = new Date().toLocaleTimeString('ru-RU', { hour12: false });
+  setInterval(() => { $('meta-clock').textContent = new Date().toLocaleTimeString('ru-RU', { hour12: false }); }, 1000);
+  fetchFallback();
+  setInterval(fetchFallback, 15000);
+  restartPopupScheduler();
+})();
+</script>
+</body>
+</html>

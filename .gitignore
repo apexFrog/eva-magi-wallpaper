@@ -1,0 +1,13 @@
+# Build outputs
+app/bin/
+app/obj/
+*.user
+*.suo
+*.tmp
+
+# Runtime / local generated state
+limits.json
+*.zip
+__pycache__/
+*.pyc
+.vs/
