@@ -1075,22 +1075,20 @@
         <div class="pop-stripe-r"></div>
         <div class="pop-body">
           <div class="pop-timer-head">
-            <span>${isTrack ? 'TRACK REMAINING' : 'NEXT QUOTA RESET'}</span>
+            <span>${isTrack ? 'INTERNAL // TRACK' : 'INTERNAL // QUOTA RESET'}</span>
             <span>${isTrack ? (mediaState.playing ? 'PLAYING' : 'PAUSED') : 'MAGI'}</span>
           </div>
           <canvas class="pop-timer-canvas"></canvas>
           <div class="pop-tempo"><div>STOP</div><div>SLOW</div><div>NORMAL</div><div>RACING</div></div>
-          <div class="pop-timer-sub"></div>
         </div>`;
       layer.appendChild(el);
       placePopupSafely(el);
-      const cv = el.querySelector('.pop-timer-canvas'), subEl = el.querySelector('.pop-timer-sub'), cells = el.querySelectorAll('.pop-tempo div');
+      const cv = el.querySelector('.pop-timer-canvas'), cells = el.querySelectorAll('.pop-tempo div');
       const upd = () => {
         const col = el.classList.contains('alert-red') ? '#ff3a28' : '#ffa834';
         if (mediaState.title && mediaState.duration > 0) {
           const rem = Math.max(0, mediaState.duration - liveMediaPos());
           renderSevenSeg(cv, fmtSegTrackRem(rem), rem < 15 ? '#ff3a28' : col);
-          subEl.textContent = `${mediaState.title}${mediaState.artist ? ' — ' + mediaState.artist : ''}`;
           const act = !mediaState.playing ? 0 : rem < 15 ? 3 : 2;
           cells.forEach((c, idx) => c.classList.toggle('on', idx === act));
         } else {
@@ -1100,8 +1098,7 @@
             const h = Math.floor(diff / 3600), m = Math.floor((diff % 3600) / 60), s = diff % 60;
             const p2 = (n) => (n < 10 ? '0' : '') + n;
             renderSevenSeg(cv, `${p2(h)}:${p2(m)}:${p2(s)}`, col);
-            subEl.textContent = `TARGET // ${nr.name}`;
-          } else { renderSevenSeg(cv, '00:00:00', col); subEl.textContent = 'QUOTA STANDBY'; }
+          } else { renderSevenSeg(cv, '00:00:00', col); }
           cells.forEach((c, idx) => c.classList.toggle('on', idx === 1));
         }
       };
