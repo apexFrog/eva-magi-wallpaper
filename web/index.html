@@ -1325,7 +1325,7 @@
     el.className = 'magi-block st-' + (provider.status || 'nominal') + (isLowLiquid ? ' low-level' : '');
     $(slotPrefix + '-name').textContent = provider.display_name || provider.node_id || provider.id.toUpperCase();
     $(slotPrefix + '-pct').textContent = pct + '%';
-    $(slotPrefix + '-fill').style.height = (provider.status === 'exhausted' ? 100 : Math.max(28, pct)) + '%';
+    $(slotPrefix + '-fill').style.height = (provider.status === 'exhausted' ? 100 : Math.max(0, Math.min(100, pct))) + '%';
 
     const p1 = provider.primary || {}, p2 = provider.secondary || {};
     const r1 = fmtShortReset(p1.reset_at), r2 = fmtShortReset(p2.reset_at);
