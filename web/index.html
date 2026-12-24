@@ -212,16 +212,133 @@
     left: 50%;
     top: 71.5%;
     transform: translate(-50%, -50%);
-    z-index: 4;
+    z-index: 6;
     font-family: var(--font-jp);
     font-size: 2.4vw;
     font-weight: 900;
     letter-spacing: 0.08em;
     color: var(--kanji-red);
     text-shadow: 0 0 14px rgba(217, 78, 52, 0.42);
-    pointer-events: none;
+    padding: 0.55vh 1.15vw;
+    border: 1.5px solid transparent;
+    cursor: pointer;
+    pointer-events: auto;
+    transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.15s ease, color 0.2s ease;
+  }
+  .magi-emblem:hover {
+    border-color: var(--frame-red);
+    background: rgba(196, 68, 50, 0.16);
+    color: var(--amber-bright);
+  }
+  .magi-emblem:active,
+  .magi-emblem.scanning {
+    border-color: var(--amber-bright);
+    background: rgba(240, 135, 36, 0.22);
+    color: var(--amber-bright);
+    box-shadow: 0 0 18px rgba(240, 135, 36, 0.45);
+  }
+  .magi-emblem.scanning {
+    animation: magiPulse 0.55s ease-in-out infinite;
+  }
+  @keyframes magiPulse {
+    0%, 100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    50% { opacity: 0.6; transform: translate(-50%, -50%) scale(1.05); }
   }
   body.no-fx .magi-emblem { text-shadow: none; }
+
+  /* MAGI deliberation (checking) states matching video anim_v1_03..06 */
+  .decision-box.blinking {
+    animation: nervBlink 0.42s steps(1, end) infinite;
+  }
+  @keyframes nervBlink {
+    0%, 49% { opacity: 1; }
+    50%, 100% { opacity: 0.08; }
+  }
+  .magi-block.scan-off .block-bg-solid,
+  .magi-block.scan-off .block-level-fill {
+    opacity: 0 !important;
+  }
+  .magi-block.scan-off .model-title,
+  .magi-block.scan-off .model-pct,
+  .magi-block.scan-off .model-sub {
+    opacity: 0.08 !important;
+  }
+  .magi-block.scan-lit .block-bg-solid {
+    background-color: var(--cyan) !important;
+    opacity: 0.35 !important;
+  }
+  .magi-block.scan-lit .block-level-fill {
+    background-color: var(--cyan) !important;
+    height: 100% !important;
+    opacity: 1 !important;
+  }
+  .magi-block.scan-lit .model-title,
+  .magi-block.scan-lit .model-pct {
+    color: var(--dark-ink) !important;
+    text-shadow: none !important;
+  }
+  .magi-block.scan-lit .model-sub {
+    opacity: 0 !important;
+  }
+  @keyframes chamberLockFlash {
+    0% { filter: brightness(1.9); }
+    100% { filter: brightness(1); }
+  }
+  .magi-block.lock-flash {
+    animation: chamberLockFlash 0.36s ease-out;
+  }
+
+  /* 100% Quota Refill Surge Animation */
+  .refill-beam {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 5px;
+    background: linear-gradient(90deg, transparent, #9ef7ff, #ffffff, #9ef7ff, transparent);
+    box-shadow: 0 0 18px 4px rgba(82, 235, 255, 0.9), 0 0 32px 6px rgba(8, 156, 240, 0.75);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .magi-block.refilling .refill-beam {
+    opacity: 1;
+  }
+  .refill-banner {
+    position: absolute;
+    left: 50%;
+    top: 14%;
+    transform: translateX(-50%);
+    z-index: 6;
+    padding: 0.35vh 0.9vw;
+    background: rgba(6, 16, 22, 0.88);
+    border: 1.5px solid #7ff6d4;
+    color: #7ff6d4;
+    font: 800 0.82vw var(--font-mono);
+    letter-spacing: 0.14em;
+    white-space: nowrap;
+    box-shadow: 0 0 16px rgba(82, 209, 156, 0.45);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .magi-block.refill-done .refill-banner {
+    animation: refillBannerAnim 2.6s ease-out forwards;
+  }
+  @keyframes refillBannerAnim {
+    0% { opacity: 0; transform: translate(-50%, 6px); }
+    10% { opacity: 1; transform: translate(-50%, 0); }
+    20% { opacity: 0.35; }
+    30% { opacity: 1; }
+    82% { opacity: 1; transform: translate(-50%, 0); }
+    100% { opacity: 0; transform: translate(-50%, -6px); }
+  }
+  .magi-block.refill-done {
+    animation: refillFlash 0.65s ease-out;
+  }
+  @keyframes refillFlash {
+    0% { filter: brightness(2.1) saturate(1.3); }
+    35% { filter: brightness(1.4); }
+    100% { filter: brightness(1); }
+  }
 
   /* ================= THE 3 GIANT MAGI CHAMBERS ================= */
   .magi-block {
@@ -581,10 +698,10 @@
       <div class="top-band right"><span class="band-kanji">決議</span></div>
 
       <div class="meta-block">
-        <div class="meta-code">CODE : 378</div>
+        <div class="meta-code">CODE : <span id="meta-code-num">378</span></div>
         <div class="meta-lines">
           <div>FILE : MAGI_SYS</div>
-          <div>EXTENTION : 2026</div>
+          <div>EXTENTION : <span id="meta-ext">2026</span></div>
           <div>EX_MODE : AUTO</div>
           <div>PRIORITY : AAA</div>
           <div class="dim">TIME : <span id="meta-clock">--:--:--</span></div>
@@ -601,12 +718,13 @@
         <line x1="428" y1="448" x2="572" y2="448" stroke="var(--frame-red)" stroke-width="6"/>
       </svg>
 
-      <div class="magi-emblem">MAGI</div>
+      <div id="magi-btn" class="magi-emblem" title="Проверить лимиты MAGI">MAGI</div>
 
       <article id="block-top" class="magi-block st-nominal">
         <div class="magi-block-inner">
           <div class="block-bg-solid"></div>
-          <div class="block-level-fill" id="top-fill"></div>
+          <div class="block-level-fill" id="top-fill"><div class="refill-beam"></div></div>
+          <div class="refill-banner">充填完了 // 100% RESTORED</div>
           <div class="block-content">
             <div class="model-title" id="top-name">GPT-5.4</div>
             <div class="model-pct" id="top-pct">--%</div>
@@ -618,7 +736,8 @@
       <article id="block-left" class="magi-block st-nominal">
         <div class="magi-block-inner">
           <div class="block-bg-solid"></div>
-          <div class="block-level-fill" id="left-fill"></div>
+          <div class="block-level-fill" id="left-fill"><div class="refill-beam"></div></div>
+          <div class="refill-banner">充填完了 // 100% RESTORED</div>
           <div class="block-content">
             <div class="model-title" id="left-name">Claude Opus 5.5</div>
             <div class="model-pct" id="left-pct">--%</div>
@@ -630,7 +749,8 @@
       <article id="block-right" class="magi-block st-nominal">
         <div class="magi-block-inner">
           <div class="block-bg-solid"></div>
-          <div class="block-level-fill" id="right-fill"></div>
+          <div class="block-level-fill" id="right-fill"><div class="refill-beam"></div></div>
+          <div class="refill-banner">充填完了 // 100% RESTORED</div>
           <div class="block-content">
             <div class="model-title" id="right-name">Gemini 4 Neon</div>
             <div class="model-pct" id="right-pct">--%</div>
@@ -1286,7 +1406,192 @@
     popupState.timerId = setInterval(() => showPopup(), intervalMs);
   }
 
-  /* ================= DATA BINDING ================= */
+  /* ================= DATA BINDING, REFILL SURGE & MAGI CHECK ANIMATION ================= */
+  const prevPcts = {};
+  let hasInitialData = false;
+  const activeRefills = {};
+
+  const scanState = {
+    running: false,
+    startedAt: 0,
+    minDurationMs: 2600,
+    stepIdx: 0,
+    stepTimer: null,
+    extTimer: null,
+    pendingData: null,
+    finishTimer: null
+  };
+
+  function reportMagiButtonRect() {
+    if (!window.chrome || !window.chrome.webview) return;
+    const btn = $('magi-btn');
+    if (!btn) return;
+    const r = btn.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    window.chrome.webview.postMessage({
+      type: 'magi_rect',
+      left: Math.round(r.left * dpr),
+      top: Math.round(r.top * dpr),
+      right: Math.round(r.right * dpr),
+      bottom: Math.round(r.bottom * dpr)
+    });
+  }
+
+  function startMagiCheck(notifyHost) {
+    if (scanState.running) return;
+    scanState.running = true;
+    scanState.startedAt = performance.now();
+    scanState.pendingData = null;
+    scanState.stepIdx = 0;
+
+    $('magi-btn').classList.add('scanning');
+    const box = $('decision-box');
+    box.className = 'decision-box st-caution blinking';
+    box.textContent = '審議中';
+
+    const order = ['block-top', 'block-right', 'block-left'];
+    const applyStep = () => {
+      const litId = order[scanState.stepIdx % order.length];
+      scanState.stepIdx++;
+      order.forEach((id) => {
+        const el = $(id);
+        el.classList.remove('scan-lit', 'scan-off', 'lock-flash');
+        el.classList.add(id === litId ? 'scan-lit' : 'scan-off');
+      });
+    };
+    applyStep();
+    scanState.stepTimer = setInterval(applyStep, 230);
+    scanState.extTimer = setInterval(() => {
+      $('meta-ext').textContent = String(1000 + Math.floor(Math.random() * 8999));
+    }, 95);
+
+    if (notifyHost && window.chrome && window.chrome.webview) {
+      window.chrome.webview.postMessage({ type: 'magi_check_request' });
+    }
+
+    // Safety fallback if host doesn't respond within 18s (e.g. standalone browser preview)
+    scanState.finishTimer = setTimeout(() => {
+      if (scanState.running) finishMagiCheck(scanState.pendingData || stateData);
+    }, notifyHost ? 18000 : 2800);
+  }
+
+  function finishMagiCheck(finalData) {
+    if (!scanState.running) {
+      if (finalData) renderDataImmediate(finalData);
+      return;
+    }
+    const elapsed = performance.now() - scanState.startedAt;
+    if (elapsed < scanState.minDurationMs) {
+      scanState.pendingData = finalData || stateData;
+      clearTimeout(scanState.finishTimer);
+      scanState.finishTimer = setTimeout(() => finishMagiCheck(scanState.pendingData || stateData), scanState.minDurationMs - elapsed);
+      return;
+    }
+
+    clearInterval(scanState.stepTimer);
+    clearInterval(scanState.extTimer);
+    clearTimeout(scanState.finishTimer);
+    scanState.running = false;
+    scanState.stepTimer = scanState.extTimer = scanState.finishTimer = null;
+
+    $('magi-btn').classList.remove('scanning');
+    $('meta-ext').textContent = '2026';
+
+    const dataToUse = finalData || scanState.pendingData || stateData;
+    scanState.pendingData = null;
+
+    // Sequential NERV lock-in reveal: TOP -> LEFT -> RIGHT
+    const slots = [
+      { id: 'block-top', prefix: 'top', key: 'codex' },
+      { id: 'block-left', prefix: 'left', key: 'claude' },
+      { id: 'block-right', prefix: 'right', key: 'gemini' }
+    ];
+    const byId = {};
+    if (dataToUse && Array.isArray(dataToUse.providers)) {
+      dataToUse.providers.forEach((p) => { byId[p.id] = p; });
+    }
+
+    slots.forEach((s, idx) => {
+      setTimeout(() => {
+        const el = $(s.id);
+        el.classList.remove('scan-lit', 'scan-off');
+        if (byId[s.key]) renderChamber(s.prefix, s.id, byId[s.key], true);
+        el.classList.add('lock-flash');
+        setTimeout(() => el.classList.remove('lock-flash'), 400);
+      }, idx * 170);
+    });
+
+    setTimeout(() => {
+      if (dataToUse) {
+        stateData = dataToUse;
+        const overall = dataToUse.overall || {};
+        const st = overall.status || 'nominal';
+        bg.alertLevel = (st === 'critical' || st === 'exhausted') ? 2 : (st === 'caution' ? 1 : 0);
+        const box = $('decision-box');
+        box.className = 'decision-box st-' + st;
+        box.textContent = st === 'nominal' ? '承認' : st === 'caution' ? '審議中' : '否決';
+        if (dataToUse.updated_at) {
+          const d = new Date(dataToUse.updated_at);
+          if (!Number.isNaN(d.getTime())) $('foot-right').textContent = 'SYNC ' + d.toLocaleTimeString('ru-RU', { hour12: false });
+        }
+      }
+    }, 520);
+  }
+
+  function animateRefillTo100(slotPrefix, blockId, fromPct, targetPct, finalProvider) {
+    if (activeRefills[blockId]) cancelAnimationFrame(activeRefills[blockId]);
+    const el = $(blockId);
+    const fillEl = $(slotPrefix + '-fill');
+    const pctEl = $(slotPrefix + '-pct');
+
+    el.classList.remove('st-exhausted', 'st-critical', 'st-caution', 'st-standby', 'refill-done');
+    el.classList.add('st-nominal', 'refilling');
+
+    const startVal = Math.max(0, Math.min(95, Number(fromPct) || 0));
+    const endVal = Math.max(startVal + 1, Math.min(100, Number(targetPct) || 100));
+    const dur = 1850;
+    const t0 = performance.now();
+
+    function step(now) {
+      const p = Math.min(1, (now - t0) / dur);
+      // Smooth cubic ease-out energy surge
+      const eased = 1 - Math.pow(1 - p, 3);
+      const cur = Math.round(startVal + (endVal - startVal) * eased);
+
+      fillEl.style.height = cur + '%';
+      pctEl.textContent = cur + '%';
+      el.classList.toggle('low-level', cur < 55);
+
+      if (p < 1) {
+        activeRefills[blockId] = requestAnimationFrame(step);
+      } else {
+        delete activeRefills[blockId];
+        el.classList.remove('refilling', 'low-level');
+        el.classList.add('refill-done');
+        if (finalProvider) {
+          fillEl.style.height = endVal + '%';
+          pctEl.textContent = endVal + '%';
+        }
+        setTimeout(() => el.classList.remove('refill-done'), 2700);
+      }
+    }
+    activeRefills[blockId] = requestAnimationFrame(step);
+  }
+
+  function testRefillAnimation(targetKey) {
+    const map = {
+      codex: { prefix: 'top', id: 'block-top' },
+      claude: { prefix: 'left', id: 'block-left' },
+      gemini: { prefix: 'right', id: 'block-right' }
+    };
+    const pick = map[targetKey] || map.gemini;
+    const curProvider = stateData && stateData.providers
+      ? stateData.providers.find((p) => p.id === (targetKey || 'gemini'))
+      : null;
+    const startFrom = curProvider ? Math.min(curProvider.remaining_pct ?? 0, 15) : 0;
+    animateRefillTo100(pick.prefix, pick.id, startFrom, 100, curProvider);
+  }
+
   function fmtShortReset(isoStr) {
     if (!isoStr) return '';
     const target = Date.parse(isoStr);
@@ -1315,27 +1620,39 @@
     document.body.classList.toggle('no-fx', !uiCfg.fx_enabled);
     applyCssVars();
     restartPopupScheduler();
+    setTimeout(reportMagiButtonRect, 350);
   }
 
-  function renderChamber(slotPrefix, blockId, provider) {
+  function renderChamber(slotPrefix, blockId, provider, allowRefillAnim) {
     if (!provider) return;
     const el = $(blockId);
     const pct = provider.remaining_pct ?? 0;
-    const isLowLiquid = provider.status !== 'exhausted' && provider.status !== 'standby' && pct < 55;
-    el.className = 'magi-block st-' + (provider.status || 'nominal') + (isLowLiquid ? ' low-level' : '');
-    $(slotPrefix + '-name').textContent = provider.display_name || provider.node_id || provider.id.toUpperCase();
-    $(slotPrefix + '-pct').textContent = pct + '%';
-    $(slotPrefix + '-fill').style.height = (provider.status === 'exhausted' ? 100 : Math.max(0, Math.min(100, pct))) + '%';
+    const oldPct = prevPcts[provider.id];
+    prevPcts[provider.id] = pct;
 
     const p1 = provider.primary || {}, p2 = provider.secondary || {};
     const r1 = fmtShortReset(p1.reset_at), r2 = fmtShortReset(p2.reset_at);
     const parts = [];
     if (p1.remaining_pct !== undefined) parts.push(`${p1.short_label || '5H'} ${p1.remaining_pct}%${r1 ? ' (' + r1 + ')' : ''}`);
     if (p2.remaining_pct !== undefined) parts.push(`${p2.short_label || 'WK'} ${p2.remaining_pct}%${r2 ? ' (' + r2 + ')' : ''}`);
+    $(slotPrefix + '-name').textContent = provider.display_name || provider.node_id || provider.id.toUpperCase();
     $(slotPrefix + '-sub').textContent = parts.join('  ·  ');
+
+    // Trigger 100% refill animation whenever a live update replenishes quota to 100% (or jumps up strongly)
+    if (allowRefillAnim && hasInitialData && oldPct !== undefined && pct === 100 && oldPct < 100) {
+      animateRefillTo100(slotPrefix, blockId, oldPct, 100, provider);
+      return;
+    }
+
+    if (activeRefills[blockId]) return;
+
+    const isLowLiquid = provider.status !== 'exhausted' && provider.status !== 'standby' && pct < 55;
+    el.className = 'magi-block st-' + (provider.status || 'nominal') + (isLowLiquid ? ' low-level' : '');
+    $(slotPrefix + '-pct').textContent = pct + '%';
+    $(slotPrefix + '-fill').style.height = (provider.status === 'exhausted' ? 100 : Math.max(0, Math.min(100, pct))) + '%';
   }
 
-  function renderData(data) {
+  function renderDataImmediate(data) {
     if (!data || !Array.isArray(data.providers)) return;
     stateData = data;
     applyUiSettings(data.ui);
@@ -1350,15 +1667,27 @@
 
     const byId = {};
     data.providers.forEach((p) => { byId[p.id] = p; });
-    renderChamber('top', 'block-top', byId.codex);
-    renderChamber('left', 'block-left', byId.claude);
-    renderChamber('right', 'block-right', byId.gemini);
+    renderChamber('top', 'block-top', byId.codex, true);
+    renderChamber('left', 'block-left', byId.claude, true);
+    renderChamber('right', 'block-right', byId.gemini, true);
+    hasInitialData = true;
 
     if (data.updated_at) {
       const d = new Date(data.updated_at);
       if (!Number.isNaN(d.getTime())) $('foot-right').textContent = 'SYNC ' + d.toLocaleTimeString('ru-RU', { hour12: false });
     }
   }
+
+  function renderData(data) {
+    if (!data || !Array.isArray(data.providers)) return;
+    if (scanState.running) {
+      scanState.pendingData = data;
+      return;
+    }
+    renderDataImmediate(data);
+  }
+
+  $('magi-btn').addEventListener('click', () => startMagiCheck(true));
 
   function handleMediaUpdate(m) {
     if (!m) return;
@@ -1370,6 +1699,8 @@
   }
 
   window.triggerMagiPopup = (kind) => showPopup(kind || null);
+  window.triggerMagiCheck = () => startMagiCheck(false);
+  window.triggerMagiRefill = (key) => testRefillAnimation(key || 'gemini');
 
   if (window.chrome && window.chrome.webview) {
     window.chrome.webview.addEventListener('message', (ev) => {
@@ -1378,8 +1709,11 @@
       if (msg.type === 'limits') renderData(msg.payload);
       else if (msg.type === 'ui') applyUiSettings(msg.payload);
       else if (msg.type === 'media') handleMediaUpdate(msg.payload);
-      else if (msg.type === 'host' && typeof msg.taskbarHeight === 'number') { uiCfg.host_taskbar_px = msg.taskbarHeight; applyCssVars(); }
+      else if (msg.type === 'host' && typeof msg.taskbarHeight === 'number') { uiCfg.host_taskbar_px = msg.taskbarHeight; applyCssVars(); setTimeout(reportMagiButtonRect, 200); }
       else if (msg.type === 'test_popup') showPopup(msg.kind || null);
+      else if (msg.type === 'magi_check_start') startMagiCheck(false);
+      else if (msg.type === 'magi_check_done') finishMagiCheck(msg.payload || stateData);
+      else if (msg.type === 'test_refill') testRefillAnimation(msg.node || 'gemini');
     });
   }
 
@@ -1392,7 +1726,8 @@
 
   applyCssVars();
   buildHexGrid();
-  window.addEventListener('resize', buildHexGrid);
+  window.addEventListener('resize', () => { buildHexGrid(); setTimeout(reportMagiButtonRect, 150); });
+  setTimeout(reportMagiButtonRect, 400);
   requestAnimationFrame(function loop(now) { drawBackground(now); requestAnimationFrame(loop); });
   $('meta-clock').textContent = new Date().toLocaleTimeString('ru-RU', { hour12: false });
   setInterval(() => { $('meta-clock').textContent = new Date().toLocaleTimeString('ru-RU', { hour12: false }); }, 1000);

@@ -16,6 +16,7 @@ internal sealed class SettingsForm : Form
     private readonly Action<JsonObject> _onApplyUi;
     private readonly Action _onRefreshLimits;
     private readonly Action<string?> _onTestPopup;
+    private readonly Action<string?> _onTestRefill;
 
     // Appearance controls
     private ComboBox _cbTheme = null!;
@@ -58,12 +59,14 @@ internal sealed class SettingsForm : Form
         string configPath,
         Action<JsonObject> onApplyUi,
         Action onRefreshLimits,
-        Action<string?> onTestPopup)
+        Action<string?> onTestPopup,
+        Action<string?> onTestRefill)
     {
         _configPath = configPath;
         _onApplyUi = onApplyUi;
         _onRefreshLimits = onRefreshLimits;
         _onTestPopup = onTestPopup;
+        _onTestRefill = onTestRefill;
 
         Text = "MAGI // Настройки обоев";
         Size = new Size(680, 620);
@@ -233,12 +236,17 @@ internal sealed class SettingsForm : Form
         _numPollSec = MakeNum(235, y, 30, 1800, 120);
         page.Controls.Add(_numPollSec);
 
-        var btnRefresh = MakeButton("Обновить лимиты сейчас", false);
-        btnRefresh.Left = 360;
+        var btnRefresh = MakeButton("Проверить MAGI", false);
+        btnRefresh.Left = 330;
         btnRefresh.Top = y - 2;
-        btnRefresh.Width = 220;
         btnRefresh.Click += (_, _) => _onRefreshLimits();
         page.Controls.Add(btnRefresh);
+
+        var btnTestRefill = MakeButton("Тест: 100%", false);
+        btnTestRefill.Left = 485;
+        btnTestRefill.Top = y - 2;
+        btnTestRefill.Click += (_, _) => _onTestRefill("gemini");
+        page.Controls.Add(btnTestRefill);
         y += 46;
 
         AddLabel(page, "Узел", 16, y, AccentAmber);

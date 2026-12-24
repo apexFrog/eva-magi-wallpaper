@@ -89,6 +89,7 @@ internal sealed class WallpaperForm : Form
     private readonly System.Windows.Forms.Timer _debounceTimer;
     private FileSystemWatcher? _watcher;
     private SettingsForm? _settingsForm;
+    private DesktopClickHook? _desktopClickHook;
 
     private ToolStripMenuItem _miPreview = null!;
     private ToolStripMenuItem _miStartup = null!;
@@ -97,6 +98,7 @@ internal sealed class WallpaperForm : Form
     private bool _isPreviewMode;
     private bool _isExiting;
     private bool _mediaBusy;
+    private bool _checkBusy;
 
     public WallpaperForm(bool startInPreview)
     {
@@ -173,7 +175,7 @@ internal sealed class WallpaperForm : Form
         menu.Items.Add(new ToolStripSeparator());
 
         menu.Items.Add("Настройки...", null, (_, _) => OpenSettings());
-        menu.Items.Add("Обновить лимиты сейчас", null, async (_, _) => await RunPythonCollectorAsync());
+        menu.Items.Add("Проверить лимиты (анимация MAGI)", null, async (_, _) => await RunMagiCheckWithAnimationAsync());
         menu.Items.Add("Тест всплывающего окна", null, (_, _) => TriggerPopup(null));
         menu.Items.Add(new ToolStripSeparator());
 
@@ -209,8 +211,9 @@ internal sealed class WallpaperForm : Form
         _settingsForm = new SettingsForm(
             _configPath,
             PushUiSettingsToWeb,
-            () => _ = RunPythonCollectorAsync(),
-            TriggerPopup);
+            () => _ = RunMagiCheckWithAnimationAsync(),
+            TriggerPopup,
+            TriggerTestRefill);
         _settingsForm.Show();
     }
 
@@ -218,6 +221,13 @@ internal sealed class WallpaperForm : Form
     {
         if (!_isPreviewMode)
             ApplyDesktopAttachment();
+
+        // Install lightweight desktop click hook so clicking center "MAGI" directly on desktop triggers live check
+        _desktopClickHook = new DesktopClickHook(() =>
+        {
+            if (!_isPreviewMode && !IsDisposed)
+                BeginInvoke(() => _ = RunMagiCheckWithAnimationAsync());
+        });
 
         await InitializeWebViewAsync();
         SetupLimitsWatcher();
@@ -294,6 +304,29 @@ internal sealed class WallpaperForm : Form
             _webView.CoreWebView2.Settings.IsStatusBarEnabled = false;
             _webView.CoreWebView2.Settings.IsZoomControlEnabled = false;
 
+            _webView.CoreWebView2.WebMessageReceived += (_, ev) =>
+            {
+                try
+                {
+                    var node = JsonNode.Parse(ev.WebMessageAsJson) as JsonObject;
+                    string? type = node?["type"]?.GetValue<string>();
+                    if (type == "magi_rect" && _desktopClickHook != null)
+                    {
+                        int l = node!["left"]?.GetValue<int>() ?? 0;
+                        int t = node["top"]?.GetValue<int>() ?? 0;
+                        int r = node["right"]?.GetValue<int>() ?? 0;
+                        int b = node["bottom"]?.GetValue<int>() ?? 0;
+                        if (r > l && b > t)
+                            _desktopClickHook.SetHitRect(Rectangle.FromLTRB(l, t, r, b));
+                    }
+                    else if (type == "magi_check_request")
+                    {
+                        _ = RunMagiCheckWithAnimationAsync(alreadyStartedInWeb: true);
+                    }
+                }
+                catch { }
+            };
+
             _webView.NavigationCompleted += (_, args) =>
             {
                 if (args.IsSuccess)
@@ -352,6 +385,48 @@ internal sealed class WallpaperForm : Form
             ["kind"] = kind
         };
         _webView.CoreWebView2.PostWebMessageAsJson(msg.ToJsonString());
+    }
+
+    private void TriggerTestRefill(string? nodeKey)
+    {
+        if (!CanPostToWeb()) return;
+        var msg = new JsonObject
+        {
+            ["type"] = "test_refill",
+            ["node"] = nodeKey ?? "gemini"
+        };
+        _webView.CoreWebView2.PostWebMessageAsJson(msg.ToJsonString());
+    }
+
+    private async Task RunMagiCheckWithAnimationAsync(bool alreadyStartedInWeb = false)
+    {
+        if (_checkBusy) return;
+        _checkBusy = true;
+        try
+        {
+            if (!alreadyStartedInWeb && CanPostToWeb())
+            {
+                _webView.CoreWebView2.PostWebMessageAsJson(new JsonObject { ["type"] = "magi_check_start" }.ToJsonString());
+            }
+
+            await RunPythonCollectorCoreAsync();
+
+            if (!IsDisposed && CanPostToWeb())
+            {
+                JsonNode? payload = null;
+                if (File.Exists(_limitsPath))
+                {
+                    try { payload = JsonNode.Parse(File.ReadAllText(_limitsPath, Encoding.UTF8)); } catch { }
+                }
+                var doneMsg = new JsonObject { ["type"] = "magi_check_done" };
+                if (payload != null) doneMsg["payload"] = payload;
+                _webView.CoreWebView2.PostWebMessageAsJson(doneMsg.ToJsonString());
+            }
+        }
+        finally
+        {
+            _checkBusy = false;
+        }
     }
 
     private async Task PollMediaAsync()
@@ -414,7 +489,7 @@ internal sealed class WallpaperForm : Form
         catch { }
     }
 
-    private async Task RunPythonCollectorAsync()
+    private async Task RunPythonCollectorCoreAsync()
     {
         if (!File.Exists(_pythonScriptPath)) return;
         await Task.Run(() =>
@@ -436,6 +511,11 @@ internal sealed class WallpaperForm : Form
             }
             catch { }
         });
+    }
+
+    private async Task RunPythonCollectorAsync()
+    {
+        await RunPythonCollectorCoreAsync();
         if (!IsDisposed) BeginInvoke(PushLimitsToWeb);
     }
 
@@ -473,6 +553,7 @@ internal sealed class WallpaperForm : Form
         _isExiting = true;
         _trayIcon.Visible = false;
         _watcher?.Dispose();
+        _desktopClickHook?.Dispose();
         _pollTimer.Stop();
         _mediaTimer.Stop();
         _settingsForm?.Close();
@@ -495,6 +576,7 @@ internal sealed class WallpaperForm : Form
         }
         _trayIcon.Visible = false;
         _watcher?.Dispose();
+        _desktopClickHook?.Dispose();
         if (!_isPreviewMode)
         {
             Win32Wallpaper.DetachFromDesktop(Handle);
