@@ -1356,19 +1356,29 @@
     } else if (kind === 'tactical_table') {
       const list = [byId.codex, byId.claude, byId.gemini].filter(Boolean);
       const trs = list.map((p) => {
-        const h5 = p.primary?.remaining_pct ?? 0;
-        const wk = p.secondary?.remaining_pct ?? 0;
+        const b1 = p.primary, b2 = p.secondary;
+        let shortTxt = '—', longTxt = '—';
+        if (b1 && b2) {
+          shortTxt = `${b1.remaining_pct}%`;
+          longTxt = `${b2.remaining_pct}%`;
+        } else if (b1) {
+          if (b1.window_kind === 'monthly' || b1.window_kind === 'weekly') {
+            longTxt = `${b1.remaining_pct}% ${b1.short_label || ''}`.trim();
+          } else {
+            shortTxt = `${b1.remaining_pct}%`;
+          }
+        }
         const ep = resolveProviderView(p).pct;
         const cls = ep <= 0 ? 'tac-st-err' : ep < 20 ? 'tac-st-warn' : 'tac-st-ok';
         const st = ep <= 0 ? 'LIMIT' : ep < 20 ? 'WARN' : 'OK';
-        return `<tr><td>${(p.display_name || p.id).slice(0, 13)}</td><td>${h5}%</td><td>${wk}%</td><td class="${cls}">${st}</td></tr>`;
+        return `<tr><td>${(p.display_name || p.id).slice(0, 13)}</td><td>${shortTxt}</td><td>${longTxt}</td><td class="${cls}">${st}</td></tr>`;
       }).join('');
       el.innerHTML = `
         <div class="pop-tag">戦術一覧  TACTICAL QUOTA</div>
         <div class="pop-stripe-r"></div>
         <div class="pop-body">
           <table class="tac-tbl">
-            <thead><tr><th>NODE</th><th>5H</th><th>WK</th><th>ST</th></tr></thead>
+            <thead><tr><th>NODE</th><th>5H</th><th>WK/MO</th><th>ST</th></tr></thead>
             <tbody>${trs}</tbody>
           </table>
           <div class="tac-foot"><span>SRC: INTERNAL</span><span>MAGI-01</span></div>
@@ -1605,15 +1615,23 @@
   }
 
   function resolveProviderView(provider) {
-    if (!provider) return { pct: 0, status: 'standby' };
-    if (provider.enabled === false) return { pct: 0, status: 'standby' };
-    const p1 = provider.primary && provider.primary.remaining_pct;
-    const p2 = provider.secondary && provider.secondary.remaining_pct;
+    if (!provider || provider.enabled === false) return { pct: 0, status: 'standby' };
+    const buckets = [provider.primary, provider.secondary].filter((b) => b && b.remaining_pct !== undefined && b.remaining_pct !== null);
     let pct;
-    if (uiCfg.headline_priority === '5h' && p1 !== undefined) pct = Number(p1);
-    else if (uiCfg.headline_priority === 'weekly' && p2 !== undefined) pct = Number(p2);
-    else if (p1 !== undefined && p2 !== undefined) pct = Math.min(Number(p1), Number(p2));
-    else pct = Number(provider.remaining_pct ?? 0);
+    if (buckets.length === 0) {
+      pct = Number(provider.remaining_pct ?? 0);
+    } else if (buckets.length === 1) {
+      // Single-window plan (e.g. Codex Free Monthly) — always use its real percentage
+      pct = Number(buckets[0].remaining_pct);
+    } else if (uiCfg.headline_priority === '5h') {
+      const b = buckets.find((x) => x.window_kind === '5h') || buckets[0];
+      pct = Number(b.remaining_pct);
+    } else if (uiCfg.headline_priority === 'weekly') {
+      const b = buckets.find((x) => x.window_kind === 'weekly' || x.window_kind === 'monthly') || buckets[buckets.length - 1];
+      pct = Number(b.remaining_pct);
+    } else {
+      pct = Math.min(...buckets.map((x) => Number(x.remaining_pct)));
+    }
     pct = Math.max(0, Math.min(100, Math.round(pct)));
     const status = pct <= 0 ? 'exhausted' : pct < 20 ? 'caution' : 'nominal';
     return { pct, status };

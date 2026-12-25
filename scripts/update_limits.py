@@ -245,6 +245,24 @@ def probe_claude_local(cfg: dict[str, Any]) -> dict[str, Any] | None:
     }
 
 
+def classify_window(window_minutes: int | None, default_kind: str = "5h") -> tuple[str, str, str]:
+    """Return (window_kind, short_label, full_label) from window duration in minutes."""
+    if not window_minutes or window_minutes <= 0:
+        if default_kind == "weekly":
+            return "weekly", "WK", "WEEKLY LIMIT"
+        if default_kind == "monthly":
+            return "monthly", "MO", "MONTHLY LIMIT"
+        return "5h", "5H", "5H LIMIT"
+    if window_minutes >= 20000:
+        return "monthly", "MO", "MONTHLY LIMIT"
+    if window_minutes >= 5000:
+        return "weekly", "WK", "WEEKLY LIMIT"
+    if window_minutes >= 1200:
+        return "daily", "24H", "DAILY LIMIT"
+    hours = max(1, round(window_minutes / 60))
+    return "5h", f"{hours}H", f"{hours}H LIMIT"
+
+
 def probe_codex_local() -> dict[str, Any] | None:
     sessions_dir = Path.home() / ".codex" / "sessions"
     if not sessions_dir.exists():
@@ -271,25 +289,31 @@ def probe_codex_local() -> dict[str, Any] | None:
                 rl = payload.get("rate_limits") if isinstance(payload, dict) else None
                 if not isinstance(rl, dict):
                     continue
-                pri = rl.get("primary") if isinstance(rl.get("primary"), dict) else {}
-                sec = rl.get("secondary") if isinstance(rl.get("secondary"), dict) else {}
-                pri_used = pri.get("used_percent")
-                sec_used = sec.get("used_percent")
+                pri = rl.get("primary") if isinstance(rl.get("primary"), dict) else None
+                sec = rl.get("secondary") if isinstance(rl.get("secondary"), dict) else None
+                pri_used = pri.get("used_percent") if pri else None
+                sec_used = sec.get("used_percent") if sec else None
                 if pri_used is None and sec_used is None:
                     continue
 
                 pri_reset = None
-                if pri.get("resets_at"):
+                pri_win = int(pri.get("window_minutes") or 0) if pri else 0
+                if pri and pri.get("resets_at"):
                     dt = datetime.fromtimestamp(int(pri["resets_at"]), tz=timezone.utc)
                     pri_reset = iso_utc(dt)
                     if dt <= now:
                         pri_used = 0
+
                 sec_reset = None
-                if sec.get("resets_at"):
+                sec_win = int(sec.get("window_minutes") or 0) if sec else 0
+                if sec and sec.get("resets_at"):
                     dt = datetime.fromtimestamp(int(sec["resets_at"]), tz=timezone.utc)
                     sec_reset = iso_utc(dt)
                     if dt <= now:
                         sec_used = 0
+
+                pri_kind, pri_short, pri_lbl = classify_window(pri_win, "5h")
+                sec_kind, sec_short, sec_lbl = classify_window(sec_win, "weekly") if sec else (None, None, None)
 
                 return {
                     "source": "codex-cli-session",
@@ -297,6 +321,13 @@ def probe_codex_local() -> dict[str, Any] | None:
                     "secondary_pct": clamp_pct(100 - float(sec_used)) if sec_used is not None else None,
                     "primary_reset_at": pri_reset,
                     "secondary_reset_at": sec_reset,
+                    "primary_kind": pri_kind,
+                    "primary_short": pri_short,
+                    "primary_label": pri_lbl,
+                    "has_secondary": sec is not None and sec_used is not None,
+                    "secondary_kind": sec_kind,
+                    "secondary_short": sec_short,
+                    "secondary_label": sec_lbl,
                     "note": "CODEX LIVE",
                 }
         except Exception:
@@ -389,9 +420,12 @@ def build_limits(config: dict[str, Any], prev_limits: dict[str, Any]) -> dict[st
         sec_cfg = pcfg.get("secondary", {})
 
         pri_pct = clamp_pct(pri_cfg.get("remaining_pct", 100))
-        sec_pct = clamp_pct(sec_cfg.get("remaining_pct", 100))
-        pri_reset = pri_cfg.get("reset_at") or (prev.get("primary", {}).get("reset_at"))
-        sec_reset = sec_cfg.get("reset_at") or (prev.get("secondary", {}).get("reset_at"))
+        sec_pct: int | None = clamp_pct(sec_cfg.get("remaining_pct", 100))
+        pri_reset = pri_cfg.get("reset_at") or (prev.get("primary", {}).get("reset_at") if isinstance(prev.get("primary"), dict) else None)
+        sec_reset = sec_cfg.get("reset_at") or (prev.get("secondary", {}).get("reset_at") if isinstance(prev.get("secondary"), dict) else None)
+        pri_kind, pri_short, pri_label = "5h", pri_cfg.get("short_label", "5H"), pri_cfg.get("label", "5H")
+        sec_kind, sec_short, sec_label = "weekly", sec_cfg.get("short_label", "WK"), sec_cfg.get("label", "WEEKLY")
+        has_secondary = True
         source = "manual"
         note = "MANUAL"
 
@@ -412,7 +446,6 @@ def build_limits(config: dict[str, Any], prev_limits: dict[str, Any]) -> dict[st
                     source = "codex-cli-missing"
                     note = "CODEX CLI NOT FOUND"
             else:
-                # "auto" fallback priority per node
                 if pid == "gemini":
                     probed = agy_data.get("gemini")
                 elif pid == "claude":
@@ -425,21 +458,42 @@ def build_limits(config: dict[str, Any], prev_limits: dict[str, Any]) -> dict[st
                 note = probed.get("note", "AUTO")
                 if probed.get("primary_pct") is not None:
                     pri_pct = probed["primary_pct"]
-                if probed.get("secondary_pct") is not None:
-                    sec_pct = probed["secondary_pct"]
                 if probed.get("primary_reset_at"):
                     pri_reset = probed["primary_reset_at"]
-                if probed.get("secondary_reset_at"):
-                    sec_reset = probed["secondary_reset_at"]
+                if probed.get("primary_kind"):
+                    pri_kind = probed["primary_kind"]
+                if probed.get("primary_short"):
+                    pri_short = probed["primary_short"]
+                if probed.get("primary_label"):
+                    pri_label = probed["primary_label"]
+
+                if probed.get("has_secondary") is False:
+                    has_secondary = False
+                    sec_pct = None
+                    sec_reset = None
+                else:
+                    if probed.get("secondary_pct") is not None:
+                        sec_pct = probed["secondary_pct"]
+                    if probed.get("secondary_reset_at"):
+                        sec_reset = probed["secondary_reset_at"]
+                    if probed.get("secondary_kind"):
+                        sec_kind = probed["secondary_kind"]
+                    if probed.get("secondary_short"):
+                        sec_short = probed["secondary_short"]
+                    if probed.get("secondary_label"):
+                        sec_label = probed["secondary_label"]
 
         # Effective headline percentage according to user's priority setting ("min" | "5h" | "weekly")
         prio = str(config.get("headline_priority", "min")).lower()
         if not enabled:
             effective_pct = 0
-        elif prio == "5h":
+        elif not has_secondary or sec_pct is None:
+            # Provider has only one real quota window (e.g. Codex Free Monthly) — never fabricate a fake 100%!
             effective_pct = pri_pct
-        elif prio == "weekly":
-            effective_pct = sec_pct
+        elif prio == "5h":
+            effective_pct = pri_pct if pri_kind == "5h" else (sec_pct if sec_kind == "5h" else pri_pct)
+        elif prio in ("weekly", "monthly"):
+            effective_pct = sec_pct if sec_kind in ("weekly", "monthly") else (pri_pct if pri_kind in ("weekly", "monthly") else sec_pct)
         else:
             effective_pct = min(pri_pct, sec_pct)
         status, status_jp = classify_status(effective_pct, enabled)
@@ -456,17 +510,19 @@ def build_limits(config: dict[str, Any], prev_limits: dict[str, Any]) -> dict[st
             "status": status,
             "status_jp": status_jp,
             "primary": {
-                "label": pri_cfg.get("label", "5H"),
-                "short_label": pri_cfg.get("short_label", "5H"),
+                "label": pri_label,
+                "short_label": pri_short,
+                "window_kind": pri_kind,
                 "remaining_pct": pri_pct,
                 "reset_at": pri_reset,
             },
             "secondary": {
-                "label": sec_cfg.get("label", "WEEKLY"),
-                "short_label": sec_cfg.get("short_label", "WK"),
+                "label": sec_label,
+                "short_label": sec_short,
+                "window_kind": sec_kind,
                 "remaining_pct": sec_pct,
                 "reset_at": sec_reset,
-            },
+            } if (has_secondary and sec_pct is not None) else None,
         })
 
     active = [p for p in out_providers if p["enabled"]]

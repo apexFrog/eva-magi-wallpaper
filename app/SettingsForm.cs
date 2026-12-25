@@ -254,9 +254,9 @@ internal sealed class SettingsForm : Form
         _cbHeadlinePriority = new ComboBox { Left = 245, Top = y, Width = 240, DropDownStyle = ComboBoxStyle.DropDownList, BackColor = BgPanel, ForeColor = TextMain };
         _cbHeadlinePriority.Items.AddRange(new object[]
         {
-            "Минимум (меньший из 5H / WK)",
+            "Минимум (наименьший лимит)",
             "5-часовой лимит (5H)",
-            "Недельный лимит (WK)"
+            "Недельный / месячный (WK / MO)"
         });
         page.Controls.Add(_cbHeadlinePriority);
         y += 42;
