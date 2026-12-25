@@ -52,6 +52,7 @@ internal sealed class SettingsForm : Form
 
     // Providers controls
     private NumericUpDown _numPollSec = null!;
+    private ComboBox _cbHeadlinePriority = null!;
     private readonly Dictionary<string, (TextBox Name, ComboBox Source, NumericUpDown Pri, NumericUpDown Sec, string[] Keys)> _provUi = new();
     private bool _syncingPreset;
 
@@ -247,7 +248,18 @@ internal sealed class SettingsForm : Form
         btnTestRefill.Top = y - 2;
         btnTestRefill.Click += (_, _) => _onTestRefill("gemini");
         page.Controls.Add(btnTestRefill);
-        y += 46;
+        y += 42;
+
+        AddLabel(page, "Приоритет главного % и заливки:", 16, y + 3, AccentAmber);
+        _cbHeadlinePriority = new ComboBox { Left = 245, Top = y, Width = 240, DropDownStyle = ComboBoxStyle.DropDownList, BackColor = BgPanel, ForeColor = TextMain };
+        _cbHeadlinePriority.Items.AddRange(new object[]
+        {
+            "Минимум (меньший из 5H / WK)",
+            "5-часовой лимит (5H)",
+            "Недельный лимит (WK)"
+        });
+        page.Controls.Add(_cbHeadlinePriority);
+        y += 42;
 
         AddLabel(page, "Узел", 16, y, AccentAmber);
         AddLabel(page, "Название на обоях", 82, y, AccentAmber);
@@ -323,6 +335,8 @@ internal sealed class SettingsForm : Form
         _chkPopTable.Checked = pop?["show_tactical_table"]?.GetValue<bool>() ?? true;
 
         _numPollSec.Value = ClampDec(root["poll_interval_seconds"]?.GetValue<int>() ?? 120, _numPollSec);
+        string prio = root["headline_priority"]?.GetValue<string>() ?? "min";
+        _cbHeadlinePriority.SelectedIndex = prio switch { "5h" => 1, "weekly" => 2, _ => 0 };
         var provs = root["providers"] as JsonObject;
         foreach (var (pid, ui) in _provUi)
         {
@@ -353,6 +367,7 @@ internal sealed class SettingsForm : Form
         root["hex_opacity"] = Math.Round(_trHexOp.Value / 100.0, 2);
         root["hex_density"] = Math.Round(_trHexDens.Value / 100.0, 2);
         root["poll_interval_seconds"] = (int)_numPollSec.Value;
+        root["headline_priority"] = _cbHeadlinePriority.SelectedIndex switch { 1 => "5h", 2 => "weekly", _ => "min" };
 
         var pop = new JsonObject
         {
@@ -397,6 +412,7 @@ internal sealed class SettingsForm : Form
         var uiPayload = new JsonObject
         {
             ["theme"] = root["theme"]!.DeepClone(),
+            ["headline_priority"] = root["headline_priority"]!.DeepClone(),
             ["magi_scale"] = root["magi_scale"]!.DeepClone(),
             ["fx_enabled"] = root["fx_enabled"]!.DeepClone(),
             ["hazard_stripes"] = root["hazard_stripes"]!.DeepClone(),

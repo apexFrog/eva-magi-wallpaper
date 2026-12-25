@@ -1,5 +1,6 @@
 ﻿{
   "poll_interval_seconds": 120,
+  "headline_priority": "min",
   "theme": "nerv",
   "fx_enabled": true,
   "magi_scale": 0.92,

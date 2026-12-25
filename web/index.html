@@ -792,6 +792,7 @@
   /* ================= UI CONFIG (hex_background OFF by default!) ================= */
   const uiCfg = {
     theme: 'nerv',
+    headline_priority: 'min',
     fx_enabled: true,
     magi_scale: 0.92,
     hex_background: false,
@@ -1185,7 +1186,7 @@
 
     const byId = {};
     if (stateData && stateData.providers) stateData.providers.forEach((p) => { byId[p.id] = p; });
-    const avg = (stateData && stateData.overall && stateData.overall.avg_remaining_pct) ?? 0;
+    const avg = computeOverallFromProviders(stateData && stateData.providers).avg;
 
     if (kind === 'timer') {
       const isTrack = hasTrack;
@@ -1253,7 +1254,7 @@
     } else if (kind === 'telemetry') {
       const nodes = [byId.codex, byId.claude, byId.gemini];
       const colsHtml = nodes.map((n) => {
-        const pct = n ? (n.remaining_pct ?? 0) : 0, lit = Math.round((pct / 100) * 10);
+        const pct = n ? resolveProviderView(n).pct : 0, lit = Math.round((pct / 100) * 10);
         const cls = pct <= 0 ? 'on-red' : pct < 20 ? 'on-amber' : 'on-cyan';
         let segs = ''; for (let i = 0; i < 10; i++) segs += `<div class="tele-seg ${i < lit ? cls : ''}"></div>`;
         return `<div class="tele-col">${segs}</div>`;
@@ -1333,7 +1334,7 @@
     } else if (kind === 'offset_strips') {
       const list = [byId.codex, byId.claude, byId.gemini].filter(Boolean);
       const rows = list.map((p) => {
-        const pct = p.remaining_pct ?? 0;
+        const pct = resolveProviderView(p).pct;
         const cls = pct <= 0 ? 'red' : pct < 20 ? 'amber' : '';
         const stCol = pct <= 0 ? 'var(--red)' : pct < 20 ? 'var(--amber-bright)' : 'var(--teal-bright)';
         const stTxt = pct <= 0 ? 'LIMIT' : pct < 20 ? 'DRIFT' : 'LOCK';
@@ -1357,8 +1358,9 @@
       const trs = list.map((p) => {
         const h5 = p.primary?.remaining_pct ?? 0;
         const wk = p.secondary?.remaining_pct ?? 0;
-        const cls = p.remaining_pct <= 0 ? 'tac-st-err' : p.remaining_pct < 20 ? 'tac-st-warn' : 'tac-st-ok';
-        const st = p.remaining_pct <= 0 ? 'LIMIT' : p.remaining_pct < 20 ? 'WARN' : 'OK';
+        const ep = resolveProviderView(p).pct;
+        const cls = ep <= 0 ? 'tac-st-err' : ep < 20 ? 'tac-st-warn' : 'tac-st-ok';
+        const st = ep <= 0 ? 'LIMIT' : ep < 20 ? 'WARN' : 'OK';
         return `<tr><td>${(p.display_name || p.id).slice(0, 13)}</td><td>${h5}%</td><td>${wk}%</td><td class="${cls}">${st}</td></tr>`;
       }).join('');
       el.innerHTML = `
@@ -1524,8 +1526,8 @@
     setTimeout(() => {
       if (dataToUse) {
         stateData = dataToUse;
-        const overall = dataToUse.overall || {};
-        const st = overall.status || 'nominal';
+        const ov = computeOverallFromProviders(dataToUse.providers);
+        const st = ov.status;
         bg.alertLevel = (st === 'critical' || st === 'exhausted') ? 2 : (st === 'caution' ? 1 : 0);
         const box = $('decision-box');
         box.className = 'decision-box st-' + st;
@@ -1602,9 +1604,40 @@
     return h > 0 ? `${h}H ${m < 10 ? '0' : ''}${m}M` : `${m}M`;
   }
 
-  function applyUiSettings(ui) {
+  function resolveProviderView(provider) {
+    if (!provider) return { pct: 0, status: 'standby' };
+    if (provider.enabled === false) return { pct: 0, status: 'standby' };
+    const p1 = provider.primary && provider.primary.remaining_pct;
+    const p2 = provider.secondary && provider.secondary.remaining_pct;
+    let pct;
+    if (uiCfg.headline_priority === '5h' && p1 !== undefined) pct = Number(p1);
+    else if (uiCfg.headline_priority === 'weekly' && p2 !== undefined) pct = Number(p2);
+    else if (p1 !== undefined && p2 !== undefined) pct = Math.min(Number(p1), Number(p2));
+    else pct = Number(provider.remaining_pct ?? 0);
+    pct = Math.max(0, Math.min(100, Math.round(pct)));
+    const status = pct <= 0 ? 'exhausted' : pct < 20 ? 'caution' : 'nominal';
+    return { pct, status };
+  }
+
+  function computeOverallFromProviders(providers) {
+    const active = (providers || []).filter((p) => p && p.enabled !== false);
+    if (!active.length) return { status: 'standby', avg: 0 };
+    const views = active.map(resolveProviderView);
+    const avg = Math.round(views.reduce((s, v) => s + v.pct, 0) / views.length);
+    const okCount = views.filter((v) => v.pct >= 20).length;
+    const status = okCount >= 2 ? 'nominal' : okCount === 1 ? 'caution' : 'exhausted';
+    return { status, avg };
+  }
+
+  function applyUiSettings(ui, rerender) {
     if (!ui) return;
+    let prioChanged = false;
     if (ui.theme !== undefined) uiCfg.theme = ui.theme === 'modern' ? 'modern' : 'nerv';
+    if (ui.headline_priority !== undefined) {
+      const nextPrio = ['min', '5h', 'weekly'].includes(ui.headline_priority) ? ui.headline_priority : 'min';
+      if (nextPrio !== uiCfg.headline_priority) prioChanged = true;
+      uiCfg.headline_priority = nextPrio;
+    }
     if (ui.fx_enabled !== undefined) uiCfg.fx_enabled = !!ui.fx_enabled;
     if (ui.magi_scale !== undefined) uiCfg.magi_scale = Number(ui.magi_scale);
     if (ui.hex_background !== undefined) uiCfg.hex_background = !!ui.hex_background;
@@ -1621,12 +1654,17 @@
     applyCssVars();
     restartPopupScheduler();
     setTimeout(reportMagiButtonRect, 350);
+    if (rerender && prioChanged && stateData && !scanState.running) {
+      renderDataImmediate(stateData, false);
+    }
   }
 
   function renderChamber(slotPrefix, blockId, provider, allowRefillAnim) {
     if (!provider) return;
     const el = $(blockId);
-    const pct = provider.remaining_pct ?? 0;
+    const view = resolveProviderView(provider);
+    const pct = view.pct;
+    const status = view.status;
     const oldPct = prevPcts[provider.id];
     prevPcts[provider.id] = pct;
 
@@ -1638,7 +1676,7 @@
     $(slotPrefix + '-name').textContent = provider.display_name || provider.node_id || provider.id.toUpperCase();
     $(slotPrefix + '-sub').textContent = parts.join('  ·  ');
 
-    // Trigger 100% refill animation whenever a live update replenishes quota to 100% (or jumps up strongly)
+    // Trigger 100% refill animation whenever a live update replenishes quota to 100%
     if (allowRefillAnim && hasInitialData && oldPct !== undefined && pct === 100 && oldPct < 100) {
       animateRefillTo100(slotPrefix, blockId, oldPct, 100, provider);
       return;
@@ -1646,19 +1684,19 @@
 
     if (activeRefills[blockId]) return;
 
-    const isLowLiquid = provider.status !== 'exhausted' && provider.status !== 'standby' && pct < 55;
-    el.className = 'magi-block st-' + (provider.status || 'nominal') + (isLowLiquid ? ' low-level' : '');
+    const isLowLiquid = status !== 'exhausted' && status !== 'standby' && pct < 55;
+    el.className = 'magi-block st-' + status + (isLowLiquid ? ' low-level' : '');
     $(slotPrefix + '-pct').textContent = pct + '%';
-    $(slotPrefix + '-fill').style.height = (provider.status === 'exhausted' ? 100 : Math.max(0, Math.min(100, pct))) + '%';
+    $(slotPrefix + '-fill').style.height = (status === 'exhausted' ? 100 : Math.max(0, Math.min(100, pct))) + '%';
   }
 
-  function renderDataImmediate(data) {
+  function renderDataImmediate(data, allowRefillAnim = true) {
     if (!data || !Array.isArray(data.providers)) return;
     stateData = data;
-    applyUiSettings(data.ui);
+    applyUiSettings(data.ui, false);
 
-    const overall = data.overall || {};
-    const st = overall.status || 'nominal';
+    const ov = computeOverallFromProviders(data.providers);
+    const st = ov.status;
     bg.alertLevel = (st === 'critical' || st === 'exhausted') ? 2 : (st === 'caution' ? 1 : 0);
 
     const box = $('decision-box');
@@ -1667,9 +1705,9 @@
 
     const byId = {};
     data.providers.forEach((p) => { byId[p.id] = p; });
-    renderChamber('top', 'block-top', byId.codex, true);
-    renderChamber('left', 'block-left', byId.claude, true);
-    renderChamber('right', 'block-right', byId.gemini, true);
+    renderChamber('top', 'block-top', byId.codex, allowRefillAnim);
+    renderChamber('left', 'block-left', byId.claude, allowRefillAnim);
+    renderChamber('right', 'block-right', byId.gemini, allowRefillAnim);
     hasInitialData = true;
 
     if (data.updated_at) {
@@ -1707,7 +1745,7 @@
       const msg = ev.data;
       if (!msg) return;
       if (msg.type === 'limits') renderData(msg.payload);
-      else if (msg.type === 'ui') applyUiSettings(msg.payload);
+      else if (msg.type === 'ui') applyUiSettings(msg.payload, true);
       else if (msg.type === 'media') handleMediaUpdate(msg.payload);
       else if (msg.type === 'host' && typeof msg.taskbarHeight === 'number') { uiCfg.host_taskbar_px = msg.taskbarHeight; applyCssVars(); setTimeout(reportMagiButtonRect, 200); }
       else if (msg.type === 'test_popup') showPopup(msg.kind || null);

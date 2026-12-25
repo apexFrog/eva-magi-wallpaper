@@ -432,8 +432,16 @@ def build_limits(config: dict[str, Any], prev_limits: dict[str, Any]) -> dict[st
                 if probed.get("secondary_reset_at"):
                     sec_reset = probed["secondary_reset_at"]
 
-        # Effective headline percentage: for Gemini/Claude, show min(5h, weekly) so you always see the binding limit
-        effective_pct = min(pri_pct, sec_pct) if enabled else 0
+        # Effective headline percentage according to user's priority setting ("min" | "5h" | "weekly")
+        prio = str(config.get("headline_priority", "min")).lower()
+        if not enabled:
+            effective_pct = 0
+        elif prio == "5h":
+            effective_pct = pri_pct
+        elif prio == "weekly":
+            effective_pct = sec_pct
+        else:
+            effective_pct = min(pri_pct, sec_pct)
         status, status_jp = classify_status(effective_pct, enabled)
 
         out_providers.append({
@@ -483,6 +491,7 @@ def build_limits(config: dict[str, Any], prev_limits: dict[str, Any]) -> dict[st
         "poll_interval_seconds": int(config.get("poll_interval_seconds", 120)),
         "ui": {
             "theme": config.get("theme", "nerv"),
+            "headline_priority": str(config.get("headline_priority", "min")).lower(),
             "fx_enabled": bool(config.get("fx_enabled", True)),
             "magi_scale": float(config.get("magi_scale", 0.92)),
             "hex_background": bool(config.get("hex_background", False)),
