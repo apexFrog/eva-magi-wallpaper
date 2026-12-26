@@ -269,13 +269,20 @@ def probe_codex_local() -> dict[str, Any] | None:
         return None
 
     now = utc_now()
-    jsonl_files = sorted(
-        sessions_dir.rglob("*.jsonl"),
-        key=lambda p: p.stat().st_mtime if p.exists() else 0,
-        reverse=True,
-    )[:10]
+    all_files = list(sessions_dir.rglob("*.jsonl"))
+    if not all_files:
+        return None
 
-    for fp in jsonl_files:
+    # Combine top recently modified AND top newest-by-path/filename files so opening an old chat
+    # (which bumps its file mtime) can never shadow a newer session's rate_limits event.
+    by_mtime = sorted(all_files, key=lambda p: p.stat().st_mtime if p.exists() else 0, reverse=True)[:25]
+    by_name = sorted(all_files, key=lambda p: p.name, reverse=True)[:25]
+    candidates = list(dict.fromkeys(by_mtime + by_name))
+
+    best_key: tuple[datetime, float] | None = None
+    best_result: dict[str, Any] | None = None
+
+    for fp in candidates:
         try:
             lines = fp.read_text(encoding="utf-8", errors="ignore").splitlines()
             for line in reversed(lines):
@@ -296,43 +303,53 @@ def probe_codex_local() -> dict[str, Any] | None:
                 if pri_used is None and sec_used is None:
                     continue
 
+                ev_ts = parse_iso(obj.get("timestamp")) or datetime.fromtimestamp(fp.stat().st_mtime, tz=timezone.utc)
+                pri_used_num = float(pri_used) if pri_used is not None else -1.0
+                cand_key = (ev_ts, pri_used_num)
+                if best_key is not None and cand_key <= best_key:
+                    break
+
                 pri_reset = None
                 pri_win = int(pri.get("window_minutes") or 0) if pri else 0
+                eff_pri_used = pri_used
                 if pri and pri.get("resets_at"):
                     dt = datetime.fromtimestamp(int(pri["resets_at"]), tz=timezone.utc)
                     pri_reset = iso_utc(dt)
                     if dt <= now:
-                        pri_used = 0
+                        eff_pri_used = 0
 
                 sec_reset = None
                 sec_win = int(sec.get("window_minutes") or 0) if sec else 0
+                eff_sec_used = sec_used
                 if sec and sec.get("resets_at"):
                     dt = datetime.fromtimestamp(int(sec["resets_at"]), tz=timezone.utc)
                     sec_reset = iso_utc(dt)
                     if dt <= now:
-                        sec_used = 0
+                        eff_sec_used = 0
 
                 pri_kind, pri_short, pri_lbl = classify_window(pri_win, "5h")
                 sec_kind, sec_short, sec_lbl = classify_window(sec_win, "weekly") if sec else (None, None, None)
 
-                return {
+                best_key = cand_key
+                best_result = {
                     "source": "codex-cli-session",
-                    "primary_pct": clamp_pct(100 - float(pri_used)) if pri_used is not None else None,
-                    "secondary_pct": clamp_pct(100 - float(sec_used)) if sec_used is not None else None,
+                    "primary_pct": clamp_pct(100 - float(eff_pri_used)) if eff_pri_used is not None else None,
+                    "secondary_pct": clamp_pct(100 - float(eff_sec_used)) if eff_sec_used is not None else None,
                     "primary_reset_at": pri_reset,
                     "secondary_reset_at": sec_reset,
                     "primary_kind": pri_kind,
                     "primary_short": pri_short,
                     "primary_label": pri_lbl,
-                    "has_secondary": sec is not None and sec_used is not None,
+                    "has_secondary": sec is not None and eff_sec_used is not None,
                     "secondary_kind": sec_kind,
                     "secondary_short": sec_short,
                     "secondary_label": sec_lbl,
                     "note": "CODEX LIVE",
                 }
+                break
         except Exception:
             continue
-    return None
+    return best_result
 
 
 def classify_status(pct: int, enabled: bool) -> tuple[str, str]:
